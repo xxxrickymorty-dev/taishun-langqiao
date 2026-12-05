@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1920, height=1080, initial-scale=1.0">
+<title>北涧桥 · 虹飞百尺 — 60 秒电影导览</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    --sans: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+    --gold: #ebc072;
+    --cinnabar: #c93b2b;
+    --paper: #f6efe2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #080a0d;
+    color: var(--paper);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  #canvas-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+  #canvas-wrap canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Theatrical subtle letterbox bars */
+  .bar-top, .bar-bot {
+    position: fixed;
+    left: 0; right: 0;
+    height: 76px;
+    background: #07080a;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .bar-top { top: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 56px; }
+  .bar-bot { bottom: 0; display: flex; align-items: center; justify-content: center; padding: 0 80px; }
+
+  .top-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .top-seal {
+    width: 24px; height: 24px;
+    background: var(--cinnabar);
+    color: #fff3e4;
+    font-family: var(--serif);
+    font-size: 14px;
+    display: grid;
+    place-items: center;
+    border-radius: 2px;
+  }
+  .top-brand-txt {
+    font-family: var(--serif);
+    font-size: 16px;
+    letter-spacing: 0.24em;
+    color: rgba(246, 239, 226, 0.82);
+  }
+
+  .top-chapter {
+    font-size: 13px;
+    letter-spacing: 0.28em;
+    color: var(--gold);
+    opacity: 0;
+  }
+
+  /* Synchronized Documentary Subtitles inside clean bottom bar */
+  #subtitle {
+    font-family: var(--serif);
+    font-size: 25px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: rgba(250, 244, 232, 0.96);
+    text-align: center;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+    opacity: 0;
+  }
+
+  /* Opening & Closing Editorial Title Cards */
+  #title-card {
+    position: fixed;
+    inset: 76px 0;
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .tc-kicker {
+    font-size: 14px;
+    letter-spacing: 0.46em;
+    color: var(--gold);
+    margin-bottom: 22px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.85);
+  }
+  .tc-row {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+  .tc-main {
+    font-family: var(--serif);
+    font-size: 112px;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    padding-left: 0.28em;
+    color: #fbf5e8;
+    text-shadow: 0 12px 48px rgba(0, 0, 0, 0.78), 0 2px 12px rgba(0, 0, 0, 0.85);
+  }
+  .tc-seal {
+    width: 44px;
+    padding: 10px 6px;
+    background: var(--cinnabar);
+    color: #fdf4e6;
+    font-family: var(--serif);
+    font-size: 19px;
+    line-height: 1.32;
+    letter-spacing: 0.14em;
+    writing-mode: vertical-rl;
+    text-align: center;
+    border-radius: 3px;
+    box-shadow: 0 8px 28px rgba(175, 36, 22, 0.55);
+  }
+  .tc-sub {
+    margin-top: 24px;
+    font-family: var(--serif);
+    font-size: 24px;
+    letter-spacing: 0.34em;
+    color: rgba(248, 240, 224, 0.92);
+    text-shadow: 0 4px 20px rgba(0, 0, 0, 0.88);
+  }
+  .tc-rule {
+    width: 140px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    margin: 22px 0 0;
+  }
+
+  /* Floating Minimal Architectural Callout Card (Left side during technical acts) */
+  #callout {
+    position: fixed;
+    left: 64px;
+    top: 122px;
+    z-index: 8;
+    pointer-events: none;
+    opacity: 0;
+    padding: 18px 24px;
+    background: rgba(10, 12, 16, 0.52);
+    border-left: 3px solid var(--gold);
+    border-top: 1px solid rgba(235, 192, 114, 0.24);
+    border-right: 1px solid rgba(235, 192, 114, 0.12);
+    border-bottom: 1px solid rgba(235, 192, 114, 0.12);
+    backdrop-filter: blur(10px);
+    min-width: 320px;
+  }
+  .co-kicker {
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+  .co-title {
+    font-family: var(--serif);
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    margin-bottom: 10px;
+    color: #fcf6ea;
+  }
+  .co-stats {
+    display: flex;
+    gap: 22px;
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    color: rgba(246, 239, 226, 0.82);
+  }
+  .co-stats b {
+    font-family: var(--serif);
+    font-size: 22px;
+    color: var(--gold);
+    font-weight: 500;
+    margin-right: 4px;
+  }
+
+  /* Subtle cinematic black fade veil for open/close & scene transitions */
+  #fade-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: #060709;
+    pointer-events: none;
+    opacity: 1;
+  }
+
+  /* Interactive live-playback progress bar (hidden during ?capture=1) */
+  #live-controls {
+    position: fixed;
+    right: 56px;
+    bottom: 22px;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  body.capture-mode #live-controls { display: none; }
+  #live-controls button {
+    border: 1px solid rgba(235, 192, 114, 0.45);
+    background: rgba(16, 18, 22, 0.72);
+    color: var(--paper);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    padding: 6px 14px;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+  #live-time {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.12em;
+    color: var(--gold);
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-wrap"></div>
+
+<div class="bar-top">
+  <div class="top-brand" id="top-brand">
+    <div class="top-seal">虹</div>
+    <div class="top-brand-txt">北涧桥 · 泰顺泗溪三维营造</div>
+  </div>
+  <div class="top-chapter" id="top-chapter">序 · 双溪卧波</div>
+</div>
+
+<div id="title-card">
+  <div class="tc-kicker" id="tc-kicker">TAISHUN · SIXI · WOVEN TIMBER ARCH BRIDGE</div>
+  <div class="tc-row">
+    <div class="tc-main" id="tc-main">北涧桥</div>
+    <div class="tc-seal" id="tc-seal">虹飞百尺</div>
+  </div>
+  <div class="tc-rule"></div>
+  <div class="tc-sub" id="tc-sub">清康熙十三年 · 无钉无铆 · 编木为虹</div>
+</div>
+
+<div id="callout">
+  <div class="co-kicker" id="co-kicker">01 · 营造演进</div>
+  <div class="co-title" id="co-title">千木互咬 · 凌空成虹</div>
+  <div class="co-stats" id="co-stats"></div>
+</div>
+
+<div class="bar-bot">
+  <div id="subtitle"></div>
+</div>
+
+<div id="fade-veil"></div>
+
+<div id="live-controls">
+  <span id="live-time">00.0s / 60.0s</span>
+  <button id="live-replay">重播导览</button>
+  <button id="live-exit" onclick="location.href='index.html'">自由漫游 ↗</button>
+</div>
+
+<script src="../prototype/vendor/three.min.js"></script>
+<script src="js/materials.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/postprocess.js"></script>
+<script src="js/bridge.js"></script>
+<script src="js/environment.js"></script>
+<script src="js/atmosphere.js"></script>
+<script src="js/director.js"></script>
+</body>
+</html>

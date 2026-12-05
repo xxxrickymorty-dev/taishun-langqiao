@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>北涧桥 · 虹飞百尺 — 泰顺编木拱三维营造数字大展</title>
+<meta name="description" content="泰顺泗溪北涧桥实时三维数字艺术大展：编木拱结构解构、反宇飞檐、碇步琴桥、实时溪水倒影与四时意境。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='8' width='84' height='84' rx='6' fill='%23c94132'/%3E%3Ctext x='50' y='70' font-size='54' text-anchor='middle' fill='%23f8efe0' font-family='serif'%3E虹%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="loader">
+  <div class="loader-title">北 涧 桥</div>
+  <div class="loader-sub">正在构筑编木拱与泗溪山水 · THREE.JS HDR</div>
+</div>
+
+<div id="canvas-wrap"></div>
+<div class="cinema-edge-top"></div>
+<div class="cinema-edge-bottom"></div>
+
+<!-- Projected 3D Architectural Hotspots -->
+<div id="hotspots-layer"></div>
+
+<!-- Editorial Opening Hero Overlay -->
+<div id="intro-veil">
+  <div class="intro-content">
+    <div class="intro-kicker">Taishun · Sixi · 3D Architectural Cinema</div>
+    <div class="intro-title-row">
+      <h1 class="intro-title">北涧桥</h1>
+      <div class="intro-seal">虹飞百尺</div>
+    </div>
+    <p class="intro-sub">清康熙十三年 · 无钉无铆 · 编木为虹</p>
+    <div class="intro-metrics">
+      <span><b>51.87</b>米全长</span>
+      <span><b>29.0</b>米净跨</span>
+      <span><b>20</b>间 <b>84</b>廊柱</span>
+      <span><b>0</b>颗铁钉</span>
+    </div>
+    <div class="intro-actions">
+      <button class="btn-primary" id="enter-btn">进入沉浸巡礼</button>
+      <button class="btn-ghost" id="enter-build-btn">观营造演进 ↗</button>
+      <a class="btn-ghost" href="../prototype/index.html" style="text-decoration:none;border-color:rgba(230,180,98,0.5);color:#f7eedc;">亲手编梁工坊 ↗</a>
+    </div>
+  </div>
+</div>
+
+<!-- Main Museum-Grade HUD -->
+<div class="hud-shell">
+  <header class="topbar">
+    <div class="brand-block">
+      <div class="brand-seal">虹</div>
+      <div>
+        <div class="brand-title">北涧桥<em>·</em>泰顺泗溪</div>
+        <div class="brand-meta">51.87m × 29m 编木拱 · 四柱九檩 · 重檐歇山</div>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <!-- 4 Time-of-Day Atmospheric Moods -->
+      <div class="pill-group" id="mood-group" aria-label="四时意境">
+        <button class="pill-btn active" data-mood="dusk">暮霭金晖</button>
+        <button class="pill-btn" data-mood="dawn">烟雨清晨</button>
+        <button class="pill-btn" data-mood="noon">青绿正午</button>
+        <button class="pill-btn" data-mood="night">廊桥夜灯</button>
+      </div>
+
+      <!-- 3 Artistic Shader Render Modes -->
+      <div class="pill-group" id="art-group" aria-label="渲染画风">
+        <button class="pill-btn active" data-art="0">实景</button>
+        <button class="pill-btn" data-art="1">丹青</button>
+        <button class="pill-btn" data-art="2">蓝图</button>
+      </div>
+
+      <button class="icon-btn active" id="hotspot-toggle">考据标点</button>
+      <button class="icon-btn" id="audio-toggle">溪声 · 关</button>
+      <button class="icon-btn" id="showcase-gallery-btn">榫卯图鉴</button>
+      <a class="icon-btn" href="director.html" style="text-decoration:none;">60s 导览</a>
+      <a class="icon-btn" href="../prototype/index.html" style="text-decoration:none;border-color:rgba(201,65,50,0.65);color:#ffe2d6;">亲手造桥 ↗</a>
+      <a class="icon-btn" href="../index.html" style="text-decoration:none;">案例志</a>
+      <button class="icon-btn" id="hide-ui-btn" title="纯净影院模式 (快捷键 H)">纯净</button>
+    </div>
+  </header>
+
+  <!-- Hotspot Detail Card -->
+  <aside id="info-card" aria-live="polite">
+    <div class="info-kicker">
+      <span id="info-tag">营造考据</span>
+      <button class="info-close" id="info-close" aria-label="关闭">×</button>
+    </div>
+    <h2 class="info-title" id="info-title">三节苗主拱</h2>
+    <p class="info-body" id="info-body"></p>
+    <div class="info-stat" id="info-stat"></div>
+  </aside>
+
+  <!-- Bottom Floating Exhibition Dock -->
+  <div class="bottom-dock">
+    <!-- 6 Curated Cinematic Camera Vantage Points -->
+    <div class="dock-panel">
+      <div class="panel-label">
+        <span>镜头巡礼 · 拖拽自由环视</span>
+        <span class="accent" id="cam-caption">全桥暮色</span>
+      </div>
+      <div class="cam-strip" id="cam-strip">
+        <button class="cam-btn active" data-cam="hero">全桥暮色</button>
+        <button class="cam-btn" data-cam="arch">仰观编拱</button>
+        <button class="cam-btn" data-cam="corridor">穿廊漫步</button>
+        <button class="cam-btn" data-cam="pavilion">飞檐重阁</button>
+        <button class="cam-btn" data-cam="dingbu">碇步溪影</button>
+        <button class="cam-btn" data-cam="aerial">俯瞰双溪</button>
+      </div>
+    </div>
+
+    <!-- Interactive Architectural Deconstruction Lab -->
+    <div class="dock-panel lab-panel">
+      <div class="panel-label">
+        <span>结构解构实验室</span>
+        <span class="accent" id="build-stage-label">全桥落成</span>
+      </div>
+      <div class="lab-row">
+        <div class="lab-toggles">
+          <button class="lab-btn" id="xray-btn">编拱透视</button>
+          <button class="lab-btn" id="force-btn">力流光脉</button>
+          <button class="lab-btn" id="drift-btn">自动运镜</button>
+        </div>
+        <div class="slider-group">
+          <span class="slider-label">悬浮解构</span>
+          <input type="range" class="craft-slider" id="explode-slider" min="0" max="100" value="0">
+          <span class="slider-val" id="explode-val">0%</span>
+        </div>
+      </div>
+      <div class="lab-row">
+        <button class="play-btn" id="build-play-btn" title="播放营造演进">▶</button>
+        <div class="slider-group">
+          <span class="slider-label">营造演进</span>
+          <input type="range" class="craft-slider" id="build-slider" min="0" max="100" value="100">
+          <span class="slider-val" id="build-val">100%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="icon-btn" id="restore-hud">显示界面 (H)</button>
+
+<!-- Zero-CDN Local Three.js r128 + Custom Shaders & Architectural Engine -->
+<script src="../prototype/vendor/three.min.js"></script>
+<script src="../prototype/vendor/OrbitControls.js"></script>
+<script src="js/materials.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/postprocess.js"></script>
+<script src="js/bridge.js"></script>
+<script src="js/environment.js"></script>
+<script src="js/atmosphere.js"></script>
+<script src="js/audio.js"></script>
+<script src="../prototype/joint-gallery.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -3,417 +3,646 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>编梁 · 北涧桥 — 交互案例</title>
-<meta name="description" content="用短木头亲手编出一座 29 米的编木拱廊桥。北涧桥 · 泰顺泗溪 · Three.js 交互案例。">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='8' width='84' height='84' rx='6' fill='%23a63a2e'/%3E%3Ctext x='50' y='70' font-size='54' text-anchor='middle' fill='%23f3eee3' font-family='serif'%3E编%3C/text%3E%3C/svg%3E">
-<style>
-  :root{
-    --paper:#f3eee3;
-    --paper-2:#faf7f0;
-    --ink:#211a14;
-    --ink-2:#5c5044;
-    --muted:#8a7c6c;
-    --line:#d8cdb9;
-    --accent:#a63a2e;
-    --wood:#b08a5e;
-    --teal:#3e5c58;
-    --dark:#17130f;
-    --serif:"Source Han Serif SC","Noto Serif SC","Songti SC","SimSun",serif;
-    --sans:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
-  }
-  *{box-sizing:border-box;}
-  html{scroll-behavior:smooth;}
-  body{
-    margin:0;background:var(--paper);color:var(--ink);
-    font-family:var(--sans);font-size:15px;line-height:1.8;
-    -webkit-font-smoothing:antialiased;
-  }
-  a{color:inherit;text-decoration:none;}
-  img{display:block;max-width:100%;}
-  .wrap{width:min(1180px, calc(100% - 56px));margin:0 auto;}
-  .mono{font-family:var(--sans);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;}
-
-  /* ---------- header ---------- */
-  header.top{
-    position:sticky;top:0;z-index:30;
-    background:rgba(243,238,227,.9);backdrop-filter:blur(10px);
-    border-bottom:1px solid var(--line);
-  }
-  .topin{
-    width:min(1180px, calc(100% - 56px));margin:0 auto;
-    height:66px;display:flex;align-items:center;gap:28px;
-  }
-  .brand{display:flex;align-items:center;gap:11px;flex:none;}
-  .seal{
-    width:30px;height:30px;background:var(--accent);color:var(--paper);
-    font-family:var(--serif);font-size:18px;line-height:30px;text-align:center;
-    border-radius:2px;
-  }
-  .brandtxt{font-family:var(--serif);font-size:16px;letter-spacing:.08em;}
-  .brandtxt em{font-style:normal;color:var(--accent);}
-  nav{display:flex;gap:22px;margin-left:auto;}
-  nav a{font-size:12px;letter-spacing:.08em;color:var(--ink-2);position:relative;}
-  nav a::after{content:"";position:absolute;left:0;right:100%;bottom:-5px;height:1px;background:var(--accent);transition:right .25s;}
-  nav a:hover::after{right:0;}
-  .btn{
-    display:inline-flex;align-items:center;gap:8px;
-    font-size:12px;letter-spacing:.08em;
-    background:var(--ink);color:var(--paper);
-    padding:10px 16px;border:1px solid var(--ink);border-radius:2px;
-    transition:.2s;
-  }
-  .btn:hover{background:var(--accent);border-color:var(--accent);}
-  .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line);}
-  .btn.ghost:hover{border-color:var(--ink);background:transparent;color:var(--ink);}
-  .topbtn{flex:none;}
-
-  /* ---------- hero ---------- */
-  .hero{
-    position:relative;overflow:hidden;
-    background-image:
-      linear-gradient(rgba(33,26,20,.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(33,26,20,.045) 1px, transparent 1px);
-    background-size:52px 52px;
-    border-bottom:1px solid var(--line);
-    padding:calc(28px + 1.5vw) 0 62px;
-  }
-  .hero::after{
-    content:"";position:absolute;left:0;right:0;bottom:0;height:220px;pointer-events:none;
-    background:linear-gradient(to bottom, rgba(243,238,227,0), var(--paper));
-  }
-  .hero .wrap{position:relative;z-index:1;}
-  .kicker{display:flex;align-items:center;gap:14px;color:var(--accent);font-size:11px;letter-spacing:.24em;margin-bottom:18px;}
-  .kicker::before{content:"";width:34px;height:1px;background:var(--accent);}
-  .kicker span{color:var(--muted);letter-spacing:.16em;}
-  h1.title{
-    margin:0 0 10px;font-family:var(--serif);font-weight:600;
-    font-size:clamp(78px, 14vw, 170px);line-height:.94;letter-spacing:-.02em;
-    display:flex;align-items:flex-start;gap:22px;
-  }
-  .seal3{
-    flex:none;width:clamp(54px,6vw,74px);height:clamp(74px,8.4vw,102px);
-    margin-top:clamp(10px,2vw,26px);
-    background:var(--accent);color:var(--paper);
-    font-family:var(--serif);font-size:clamp(15px,1.7vw,21px);
-    line-height:1.25;letter-spacing:.12em;
-    writing-mode:vertical-rl;text-align:center;
-    display:flex;align-items:center;justify-content:center;
-    border-radius:2px;transform:rotate(1.5deg);
-  }
-  .sub{
-    font-family:var(--serif);font-size:clamp(21px,2.6vw,32px);
-    color:var(--ink);margin:0 0 22px;letter-spacing:.01em;
-  }
-  .lede{max-width:590px;color:var(--ink-2);font-size:14.5px;line-height:1.9;margin:0 0 18px;}
-  .meta{
-    display:flex;flex-wrap:wrap;gap:0 20px;border-top:1px solid var(--line);
-    border-bottom:1px solid var(--line);max-width:760px;padding:9px 0;
-    font-size:10.5px;letter-spacing:.14em;color:var(--muted);
-  }
-  .meta span{position:relative;}
-  .meta span+span::before{content:"/";margin-right:20px;color:var(--line);}
-
-  .herofig{margin:30px 0 0;position:relative;}
-  .figbar{
-    display:flex;justify-content:space-between;gap:16px;
-    font-size:10px;letter-spacing:.16em;color:var(--muted);
-    padding:0 2px 9px;
-  }
-  .shot{
-    position:relative;border:1px solid var(--line);background:var(--paper-2);
-    padding:9px;border-radius:2px;box-shadow:0 24px 60px -36px rgba(33,26,20,.55);
-  }
-  .shot img{width:100%;height:clamp(300px, 34vw, 400px);object-fit:cover;object-position:50% 44%;background:var(--dark);}
-  .shot .corner{position:absolute;width:14px;height:14px;border:1px solid var(--accent);pointer-events:none;}
-  .shot .c1{left:-1px;top:-1px;border-right:0;border-bottom:0;}
-  .shot .c2{right:-1px;bottom:-1px;border-left:0;border-top:0;}
-  .herocta{
-    position:absolute;right:26px;bottom:26px;z-index:2;
-    background:var(--paper);color:var(--ink);border:1px solid var(--ink);
-    padding:13px 20px;font-size:12px;letter-spacing:.1em;border-radius:2px;
-    display:inline-flex;align-items:center;gap:14px;transition:.2s;
-  }
-  .herocta:hover{background:var(--accent);border-color:var(--accent);color:#fff;}
-  .herocta span{font-size:15px;}
-  .herofoot{
-    display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
-    margin-top:14px;font-size:10.5px;letter-spacing:.1em;color:var(--muted);
-  }
-  .scrollhint{display:inline-flex;align-items:center;gap:10px;}
-  .scrollhint::before{content:"";width:24px;height:1px;background:var(--muted);}
-
-  /* ---------- sections ---------- */
-  .sec{padding:92px 0;border-bottom:1px solid var(--line);}
-  .sechead{display:flex;align-items:baseline;gap:18px;border-bottom:1px solid var(--ink);padding-bottom:12px;margin-bottom:38px;}
-  .sechead .num{font-family:var(--serif);font-size:12px;color:var(--accent);letter-spacing:.18em;}
-  .sechead h2{font-family:var(--serif);font-size:clamp(26px,3vw,36px);font-weight:600;margin:0;letter-spacing:.03em;}
-  .sechead .sub{margin-left:auto;font-size:11px;letter-spacing:.14em;color:var(--muted);}
-
-  .intro2{display:grid;grid-template-columns:1.05fr .95fr;gap:64px;align-items:start;}
-  .big{
-    font-family:var(--serif);font-size:clamp(28px,3.4vw,44px);
-    line-height:1.45;margin:0;letter-spacing:.01em;
-  }
-  .big em{font-style:normal;color:var(--accent);}
-  .copy p{color:var(--ink-2);margin:0 0 16px;max-width:480px;}
-  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:26px;}
-  .stats div{background:var(--paper-2);padding:18px 18px 15px;}
-  .stats b{display:block;font-family:var(--serif);font-size:31px;line-height:1.1;font-weight:500;letter-spacing:.02em;}
-  .stats b span{font-size:12px;font-family:var(--sans);color:var(--muted);margin-left:3px;letter-spacing:.06em;}
-  .stats small{display:block;font-size:10.5px;letter-spacing:.12em;color:var(--muted);margin-top:3px;}
-
-  /* ---------- dark structure ---------- */
-  .dark{background:var(--dark);color:#efe4d1;padding:96px 0;border-bottom:1px solid #2a231b;}
-  .dark .sechead{border-bottom-color:#4a4034;}
-  .dark .sechead h2{color:#f4e9d6;}
-  .dark .sechead .num{color:#d75b3c;}
-  .dark .sechead .sub{color:#8f8170;}
-  .structgrid{display:grid;grid-template-columns:1.18fr .82fr;gap:54px;align-items:center;}
-  .archfig{margin:0;}
-  .archfig .frame{border:1px solid #3a3128;background:#0f0c09;padding:8px;}
-  .archfig img{width:100%;background:#0e0b08;}
-  .archfig figcaption{font-size:10.5px;letter-spacing:.12em;color:#8f8170;margin-top:10px;display:flex;justify-content:space-between;gap:12px;}
-  .structcopy h3{font-family:var(--serif);font-size:clamp(24px,2.6vw,32px);font-weight:500;margin:0 0 18px;line-height:1.5;color:#f4e9d6;}
-  .structcopy p{color:#b8a892;font-size:14px;margin:0 0 14px;max-width:390px;}
-  .sys{list-style:none;padding:0;margin:24px 0 0;border-top:1px solid #3a3128;}
-  .sys li{display:flex;align-items:baseline;gap:14px;padding:10px 0;border-bottom:1px solid #2a231b;font-size:12px;color:#cbbaa2;}
-  .sys b{font-family:var(--serif);font-size:16px;font-weight:500;color:#f4e9d6;min-width:70px;}
-  .sys em{font-style:normal;color:#8f8170;font-size:10.5px;letter-spacing:.1em;margin-left:auto;}
-  .twofigs{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:44px;}
-  .twofigs figure{margin:0;border:1px solid #3a3128;background:#0f0c09;padding:7px;}
-  .twofigs img{width:100%;}
-  .twofigs figcaption{padding:9px 4px 3px;font-size:10px;letter-spacing:.12em;color:#8f8170;display:flex;justify-content:space-between;gap:10px;}
-
-  /* ---------- process ---------- */
-  .process{display:grid;grid-template-columns:.95fr 1.05fr;gap:64px;align-items:start;}
-  .buildfig{margin:0;position:sticky;top:92px;}
-  .buildfig .frame{border:1px solid var(--line);background:var(--paper-2);padding:8px;}
-  .buildfig img{width:100%;background:var(--dark);}
-  .buildfig figcaption{font-size:10.5px;letter-spacing:.1em;color:var(--muted);margin-top:9px;}
-  .steps{list-style:none;margin:0;padding:0;counter-reset:s;}
-  .steps li{display:grid;grid-template-columns:46px 1fr;gap:18px;padding:20px 0 22px;border-top:1px solid var(--line);}
-  .steps li:first-child{border-top:0;padding-top:0;}
-  .steps .n{font-family:var(--serif);font-size:13px;color:var(--accent);letter-spacing:.1em;padding-top:3px;}
-  .steps h3{font-family:var(--serif);font-size:19px;font-weight:600;margin:0 0 4px;letter-spacing:.02em;}
-  .steps p{margin:0;color:var(--ink-2);font-size:13.5px;max-width:460px;}
-  .note{font-size:11px;color:var(--muted);letter-spacing:.04em;margin-top:22px;border-left:2px solid var(--accent);padding-left:12px;line-height:1.9;}
-
-  /* ---------- data ---------- */
-  .datagrid{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--line);border:1px solid var(--line);}
-  .datagrid div{background:var(--paper-2);padding:22px 18px 18px;}
-  .datagrid b{display:block;font-family:var(--serif);font-size:clamp(26px,3vw,38px);font-weight:500;line-height:1.05;}
-  .datagrid b span{font-size:12px;font-family:var(--sans);color:var(--muted);margin-left:2px;}
-  .datagrid small{display:block;font-size:10px;letter-spacing:.13em;color:var(--muted);margin-top:7px;}
-
-  /* ---------- credits ---------- */
-  .creditgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;}
-  .creditgrid h3{font-family:var(--serif);font-size:16px;margin:0 0 10px;font-weight:600;letter-spacing:.04em;}
-  .creditgrid p{margin:0 0 8px;color:var(--ink-2);font-size:13px;line-height:1.9;}
-  .endcta{display:flex;flex-wrap:wrap;gap:12px;margin-top:46px;padding-top:30px;border-top:1px solid var(--line);}
-
-  footer{padding:34px 0 46px;}
-  .footin{display:flex;justify-content:space-between;align-items:flex-end;gap:22px;flex-wrap:wrap;}
-  .footin .f1{font-family:var(--serif);font-size:16px;letter-spacing:.06em;}
-  .footin .f1 em{font-style:normal;color:var(--accent);}
-  .footin .f2{font-size:10px;letter-spacing:.16em;color:var(--muted);text-align:right;line-height:2;}
-
-  @media (max-width:900px){
-    .wrap,.topin{width:calc(100% - 40px);}
-    nav{display:none;}
-    .topbtn{margin-left:auto;}
-    .intro2,.structgrid,.process{grid-template-columns:1fr;gap:34px;}
-    .buildfig{position:static;}
-    .twofigs{grid-template-columns:1fr;}
-    .datagrid{grid-template-columns:repeat(3,1fr);}
-    .creditgrid{grid-template-columns:1fr;gap:26px;}
-    .sechead .sub{display:none;}
-    .hero{padding-top:30px;}
-    .seal3{width:44px;height:64px;font-size:13px;margin-top:8px;}
-    .meta div{padding-right:14px;margin-right:14px;}
-    .herocta{right:18px;bottom:18px;padding:11px 15px;}\n    .shot img{height:280px;object-position:50% 50%;}
-    .sec{padding:64px 0;}
-    .dark{padding:64px 0;}
-    .stats{grid-template-columns:repeat(2,1fr);}
-    .datagrid div{padding:16px 14px 14px;}
-  }
-  @media (max-width:520px){
-    h1.title{gap:12px;}
-    .stats{grid-template-columns:1fr 1fr;}
-    .datagrid{grid-template-columns:repeat(2,1fr);}
-    .meta{max-width:none;}
-    .meta div{border-right:0;padding-right:0;margin-right:18px;}
-    .footin .f2{text-align:left;}
-  }
-</style>
+<title>编梁 · 北涧桥 — 数字孪生与交互营造专著</title>
+<meta name="description" content="把 29 米，折进一堆短木头里。泰顺泗溪北涧桥数字孪生大展、实时力学实验与交互式编木拱营造工坊。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='8' width='84' height='84' rx='6' fill='%23b83728'/%3E%3Ctext x='50' y='70' font-size='54' text-anchor='middle' fill='%23f2ece0' font-family='serif'%3E编%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="portal/portal.css">
 </head>
 <body>
 
+<!-- Subtle Archival Paper/Film Grain -->
+<div class="grain-overlay" aria-hidden="true"></div>
+
+<!-- Preloader Split-Curtain -->
+<div id="preloader" role="button" tabindex="0" aria-label="点击跳过序幕">
+  <div class="pre-shutter top"></div>
+  <div class="pre-shutter bot"></div>
+  <div class="pre-core">
+    <svg class="pre-svg" viewBox="0 0 360 120" aria-hidden="true">
+      <line class="arc-baseline" x1="16" y1="102" x2="344" y2="102"/>
+      <polyline class="arc-san" points="28,100 122,22 238,22 332,100"/>
+      <polyline class="arc-wu" points="28,100 84,54 128,30 232,30 276,54 332,100"/>
+    </svg>
+    <div class="pre-meta">
+      <span>CLEAR SPAN</span>
+      <strong id="pre-span-val" style="color:var(--cedar);font-weight:500;">0.00 m</strong>
+      <span id="pre-seal" class="pre-seal">编</span>
+    </div>
+    <div class="pre-skip">点击任意处跳过 · SKIP</div>
+  </div>
+</div>
+
+<!-- Outbound Page Transition Curtain -->
+<div id="portal-curtain" aria-hidden="true">
+  <div class="curtain-inner">
+    <div class="curtain-seal">编</div>
+    <div id="curtain-label" class="curtain-label">正在展开营造现场</div>
+  </div>
+</div>
+
+<!-- Custom Architectural Reticle Cursor -->
+<div class="reticle" aria-hidden="true"></div>
+<div class="reticle-ring" aria-hidden="true"><span class="reticle-tag">EXPLORE</span></div>
+
+<!-- Luban Carpenter's Vertical Scroll Gauge -->
+<aside id="luban-rail" aria-label="章节进度尺">
+  <div id="luban-readout" class="luban-readout">0.00m</div>
+  <div class="luban-track"><div id="luban-needle" class="luban-needle"></div></div>
+  <div id="luban-pips" class="luban-pips">
+    <button type="button" data-target="top" class="active">序</button>
+    <button type="button" data-target="manifesto">壹</button>
+    <button type="button" data-target="xray">贰</button>
+    <button type="button" data-target="weave">叁</button>
+    <button type="button" data-target="mechanics">肆</button>
+    <button type="button" data-target="joinery">伍</button>
+    <button type="button" data-target="cinema">陆</button>
+    <button type="button" data-target="dimensions">柒</button>
+  </div>
+</aside>
+
+<!-- Floating Obsidian Glass Header -->
 <header class="top">
   <div class="topin">
     <a class="brand" href="#top" aria-label="回到顶部">
       <span class="seal">编</span>
       <span class="brandtxt">编梁 <em>·</em> 北涧桥</span>
     </a>
-    <nav>
-      <a href="#case">案例</a>
-      <a href="#structure">结构</a>
-      <a href="#process">做法</a>
-      <a href="#data">数据</a>
-      <a href="#credits">制作</a>
+    <nav class="topnav" aria-label="章节导航">
+      <a href="#manifesto">立意</a>
+      <a href="#xray">透视</a>
+      <a href="#weave">序法</a>
+      <a href="#mechanics">力学</a>
+      <a href="#joinery">榫卯</a>
+      <a href="#cinema">四时</a>
+      <a href="#dimensions">尺度</a>
     </nav>
-    <a class="btn topbtn" href="prototype/index.html?auto=1" target="_blank" rel="noopener">进入造桥 ↗</a>
+    <div class="top-actions">
+      <button id="sound-toggle" class="sound-btn" type="button" aria-pressed="false" title="木作触感微音效">
+        <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="lbl">音效</span>
+      </button>
+      <a class="btn ghost" href="prototype/index.html" data-portal-nav="正在开启亲手编梁工坊">编梁工坊 ↗</a>
+      <a class="btn cinnabar" href="showcase/index.html" data-portal-nav="正在进入 3D 数字孪生大展">数字孪生大展 ↗</a>
+    </div>
   </div>
 </header>
 
 <main id="top">
-  <section class="hero">
-    <div class="wrap">
-      <div class="kicker">Interactive Case <span>2026</span></div>
-      <h1 class="title">
-        <span>编梁</span>
-        <span class="seal3" aria-label="北涧桥">北涧桥</span>
-      </h1>
-      <p class="sub">把 29 米，折进一堆短木头里。</p>
-      <p class="lede">一座可以亲手编出来的编木拱廊桥。没有钉子，没有桥墩，只有 8 根苗、2 个牛头。两种玩法：速览，或匠作模式——一根一根来，看清每一个榫卯。</p>
-      <div class="meta">
-        <span>泰顺 · 泗溪</span>
-        <span>编木拱</span>
-        <span>Three.js</span>
-        <span>14 步</span>
+  <!-- ================= HERO: Full-Bleed Live WebGL Woven Arch ================= -->
+  <section class="hero" data-cursor="3D ARCH">
+    <canvas id="hero-canvas" aria-label="实时 WebGL 编木拱着色器雕塑"></canvas>
+    <div class="hero-vignette" aria-hidden="true"></div>
+    <div class="hero-grid-overlay" aria-hidden="true"></div>
+
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <div class="kicker">DIGITAL MONOGRAPH <span>TAISHUN · SIXI · 2026</span></div>
+        <div class="hero-title-row">
+          <h1 class="hero-title">
+            <span class="reveal-line d1"><span>编梁</span></span>
+          </h1>
+          <span class="seal-vertical" aria-label="北涧桥">北涧桥</span>
+        </div>
+        <p class="hero-sub"><span class="reveal-line d2"><span>把 29 米，折进一堆短木头里。</span></span></p>
+        <p class="hero-lede"><span class="reveal-line d3"><span>泰顺泗溪之上，没有一颗铁钉，没有一座桥墩，全靠 8 根苗与两套折边拱互相别压站住。这里是一座实时渲染的数字孪生展馆，也是一方由你亲手入卯合龙的营造工坊。</span></span></p>
+
+        <div class="hero-ctas">
+          <a class="btn cinnabar" href="showcase/index.html" data-magnetic data-portal-nav="正在进入 3D 数字孪生大展">进入 3D 数字孪生大展 ↗</a>
+          <a class="btn" href="prototype/index.html" data-magnetic data-portal-nav="正在开启亲手编梁工坊">亲手编梁工坊 ↗</a>
+          <a class="btn ghost" href="showcase/director.html" data-portal-nav="正在载入 60 秒电影导览">60s 电影导览 ↗</a>
+        </div>
+
+        <div class="hero-meta">
+          <span>清康熙十三年始建 · 嘉庆八年重建</span>
+          <span>双排 3+5 系统编木拱</span>
+          <span>全本地 GLSL / Three.js 零外部依赖</span>
+        </div>
       </div>
 
-      <figure class="herofig">
-        <div class="figbar"><span>北涧桥 · 程序化复原</span><span>实时渲染 / 非测绘比例</span></div>
-        <div class="shot">
-          <span class="corner c1"></span><span class="corner c2"></span>
-          <img src="assets/bridge-full.png" alt="北涧桥交互复原：编木拱上架起廊屋">
-          <a class="herocta" href="prototype/index.html?auto=1" target="_blank" rel="noopener">开始造桥 <span>↗</span></a>
+      <!-- Real-Time WebGL Shader & Explode Dock -->
+      <aside class="hero-dock" aria-label="实时三维着色器控制器">
+        <div class="dock-head">
+          <span>LIVE GLSL ARCH · 实时编木拱雕塑</span>
+          <span>100% PROCEDURAL</span>
         </div>
-        <figcaption class="herofoot">
-          <span>从两根牛头开始，拖到一座廊屋。</span>
-          <span class="scrollhint">向下读案例</span>
-        </figcaption>
-      </figure>
+        <div id="hero-shader-pills" class="shader-pills" role="group" aria-label="着色器模式">
+          <button type="button" class="active" data-shader="real">营造实体</button>
+          <button type="button" data-shader="ink">宣纸水墨</button>
+          <button type="button" data-shader="blueprint">工程蓝图</button>
+          <button type="button" data-shader="stress">应力流场</button>
+        </div>
+        <div class="dock-slider-row">
+          <label for="hero-explode">空间炸裂拆解</label>
+          <input id="hero-explode" type="range" min="0" max="1" step="0.01" value="0">
+          <output id="hero-explode-val">0%</output>
+        </div>
+        <div class="dock-foot">
+          <span>移动光标激活水面涟漪与木纹高光</span>
+          <span>金：三节苗 · 朱：五节苗</span>
+        </div>
+      </aside>
     </div>
   </section>
 
-  <section class="sec" id="case">
+  <!-- ================= CHAPTER 01: Kinetic Manifesto & 3D Tilt Monoliths ================= -->
+  <section class="band-light" id="manifesto">
     <div class="wrap">
-      <div class="sechead"><span class="num">01</span><h2>案例</h2><span class="sub">为什么是北涧桥</span></div>
-      <div class="intro2">
-        <p class="big">这不是一座桥的模型，<br>是<em>一套造桥的顺序</em>。</p>
-        <div class="copy">
-          <p>北涧桥在泰顺泗溪，始建于清康熙十三年，嘉庆八年重建。全长 51.87 米，净跨 29 米，桥屋二十间，中间起重檐楼阁。</p>
-          <p>它的秘密不是一根更大的木头，而是两套折边拱：三节苗管跨度，五节苗把它别住。短，不是限制，是方法。</p>
-          <div class="stats">
-            <div><b>51.87<span>m</span></b><small>全长</small></div>
-            <div><b>29<span>m</span></b><small>净跨</small></div>
-            <div><b>8<span>根</span></b><small>苗 / 单排</small></div>
-            <div><b>0<span>颗</span></b><small>铁钉</small></div>
+      <div class="sechead">
+        <span class="num">01 / MANIFESTO</span>
+        <h2>为什么是北涧桥</h2>
+        <span class="sub">短，不是限制，而是方法</span>
+      </div>
+
+      <div class="manifesto-grid">
+        <blockquote id="manifesto-quote" class="manifesto-quote">
+          <span class="scrub-word">这不是一座</span><span class="scrub-word">静止的木桥模型，</span><br>
+          <span class="scrub-word">而是一套</span><span class="scrub-word em">严丝合缝的造桥顺序。</span><br>
+          <span class="scrub-word">三节苗管跨度，</span><span class="scrub-word">五节苗把它别住——</span><br>
+          <span class="scrub-word em">廊屋自重压顶，</span><span class="scrub-word">节点反而越压越紧。</span>
+        </blockquote>
+
+        <div class="manifesto-copy">
+          <p>北涧桥坐落浙江泰顺泗溪镇下桥村。明清浙南山林多杉木而少巨材，匠师不必寻找一根横跨二十九米的独木，转而用多段四五米长的圆杉相互穿插、叠压、咬合，在两座石岸间架起无墩悬拱。</p>
+          <p>本作品以 Three.js 从零程序化复原其双系统拱架、六式榫卯与二十间重檐廊屋，并将建桥过程拆解为可亲手拖拽试错、可做反事实对比实验的数字营造系统。</p>
+
+          <div class="monolith-grid">
+            <div class="tilt-card">
+              <b><span data-count="51.87" data-dec="2" style="font-size:inherit;color:inherit;margin:0;font-family:inherit;">51.87</span><span>m</span></b>
+              <small>桥廊总长 · 廿间廊屋</small>
+            </div>
+            <div class="tilt-card">
+              <b><span data-count="29" data-dec="0" style="font-size:inherit;color:inherit;margin:0;font-family:inherit;">29</span><span>m</span></b>
+              <small>主拱净跨 · 无中墩</small>
+            </div>
+            <div class="tilt-card">
+              <b>3+5<span>排</span></b>
+              <small>双系纵梁 · 七排对称</small>
+            </div>
+            <div class="tilt-card">
+              <b><span data-count="0" data-dec="0" style="font-size:inherit;color:inherit;margin:0;font-family:inherit;">0</span><span>颗</span></b>
+              <small>铁钉用量 · 纯木榫销</small>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="dark" id="structure">
+  <!-- ================= CHAPTER 02: Optical X-Ray Lens & Split Curtain ================= -->
+  <section class="band-dark" id="xray">
     <div class="wrap">
-      <div class="sechead"><span class="num">02</span><h2>结构</h2><span class="sub">两套拱，互相别住</span></div>
-      <div class="structgrid">
-        <figure class="archfig">
-          <div class="frame"><img src="assets/arch.png" alt="编木拱拱架，三节苗与五节苗交错"></div>
-          <figcaption><span>拱架 / 隐藏廊屋</span><span>THREE.JS · 实时</span></figcaption>
-        </figure>
-        <div class="structcopy">
-          <h3>短木头不是缺点。<br>它是这套结构的起点。</h3>
-          <p>三节苗三根，从两岸顶到拱顶；五节苗五根，从下面穿进去。两套系统在节点上一上一下地错开，牛头横向咬住两端，剪刀苗管前后。桥面压上去，节点只会更紧。</p>
-          <ul class="sys">
-            <li><b>三节苗</b>第一系统 · 3 根<em>跨度</em></li>
-            <li><b>五节苗</b>第二系统 · 5 根<em>别压</em></li>
-            <li><b>牛头</b>横向主梁 · 2 座<em>落岸</em></li>
-            <li><b>剪刀苗</b>横向斜撑<em>抗晃</em></li>
-          </ul>
+      <div class="sechead">
+        <span class="num">02 / X-RAY OPTICS</span>
+        <h2>光学透视与剖切帘</h2>
+        <span class="sub">拨开廊屋瓦顶，直视双系编木骨构</span>
+      </div>
+
+      <div class="xray-controls">
+        <div id="xray-layers" class="pill-group" role="group" aria-label="透视比对图层">
+          <button type="button" class="active" data-layer="arch">廊屋 ↔ 全拱架</button>
+          <button type="button" data-layer="san">廊屋 ↔ 三节苗</button>
+          <button type="button" data-layer="wu">廊屋 ↔ 五节苗</button>
+          <button type="button" data-layer="blueprint">实景 ↔ 工程蓝图</button>
+          <button type="button" data-layer="ink">实景 ↔ 宣纸水墨</button>
+        </div>
+
+        <div class="xray-right-ctrl">
+          <div id="xray-modes" class="pill-group" role="group" aria-label="透视方式">
+            <button type="button" class="active" data-xmode="loupe">光学透视镜</button>
+            <button type="button" data-xmode="curtain">卷轴剖切帘</button>
+          </div>
+          <label class="xray-radius-wrap">
+            镜径
+            <input id="xray-radius" type="range" min="90" max="260" value="155">
+          </label>
         </div>
       </div>
-      <div class="twofigs">
-        <figure><img src="assets/san.png" alt="只看三节苗"><figcaption><span>只看三节苗 / 三根</span><span>FIRST SYSTEM</span></figcaption></figure>
-        <figure><img src="assets/wu.png" alt="只看五节苗"><figcaption><span>只看五节苗 / 五根</span><span>SECOND SYSTEM</span></figcaption></figure>
+
+      <div id="xray-stage" class="xray-stage" data-cursor="X-RAY">
+        <img id="xray-base" class="xray-img" src="assets/bridge-full.png" alt="基准图：北涧桥廊屋实景">
+        <img id="xray-reveal" class="xray-img reveal" src="assets/arch.png" alt="透视图：编木拱内部骨架">
+
+        <div class="xray-loupe-ring" aria-hidden="true">
+          <div id="xray-coords" class="xray-loupe-coords">X +0.00m · Y +3.60m</div>
+        </div>
+        <div class="xray-divider" aria-hidden="true">
+          <div class="xray-divider-knob">⇄</div>
+        </div>
+
+        <div class="xray-hud-bar">
+          <span class="xray-badge">基准层：<em id="xray-label-base">廊屋全貌</em></span>
+          <span class="xray-badge">透视层：<em id="xray-label-rev">编木拱全架（隐去廊屋）</em></span>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="sec" id="process">
+  <!-- ================= CHAPTER 03: Sticky 6-Phase CAD Scrollytelling ================= -->
+  <section class="band-charcoal" id="weave">
     <div class="wrap">
-      <div class="sechead"><span class="num">03</span><h2>做法</h2><span class="sub">十四步，不能跳</span></div>
-      <div class="process">
-        <figure class="buildfig">
-          <div class="frame"><img src="assets/build.png" alt="三节苗架在临时支架上，五节苗正在穿入"></div>
-          <figcaption>五节苗穿进第一系统，支架还撑着。下一步才是拆架。</figcaption>
-        </figure>
-        <ol class="steps">
-          <li><span class="n">01</span><div><h3>立牛头</h3><p>两岸的横向主梁先落位。所有苗最后都咬在它身上，桥的推力也在这里落岸。</p></div></li>
-          <li><span class="n">02</span><div><h3>编三节苗</h3><p>三根长料顶出跨度，临时支架撑着。此时它还是个机构，不能自己站住。</p></div></li>
-          <li><span class="n">03</span><div><h3>编五节苗</h3><p>五根短料穿进去。两套系统开始互相别住，机构变成结构。</p></div></li>
-          <li><span class="n">04</span><div><h3>锁拱</h3><p>剪刀苗、横串，把前后和横向锁死。桥要晃，先锁这里。</p></div></li>
-          <li><span class="n">05</span><div><h3>拆架</h3><p>撤掉支撑，桥体微沉，自己站住。这是整个体验的高潮。</p></div></li>
-          <li><span class="n">06</span><div><h3>起廊屋</h3><p>桥面、廊柱、瓦顶压上去。自重让节点更紧，廊桥才成为廊桥。</p></div></li>
-        </ol>
+      <div class="sechead">
+        <span class="num">03 / CHOREOGRAPHY</span>
+        <h2>十四步编梁，不能跳</h2>
+        <span class="sub">从机构变成结构 · 向下滚动或点击步骤推进装配</span>
       </div>
-      <p class="note">每一步都要自己拖，放错会弹回；按回车或用「自动入卯」可以放进去。速览 14 步；匠作模式 23 步，会带你走一遍榫卯节点、将军柱和一根一根立起来的廊屋，最后从两岸的石阶走上桥。合龙后可以只看三节苗、只看五节苗，或抽掉一根五节苗看它变成机构；还有小测验，语音和音乐可以一键关。</p>
+
+      <div class="weave-layout">
+        <div class="weave-sticky">
+          <div class="cad-frame" data-cursor="CAD STAGE">
+            <canvas id="cad-canvas" aria-label="六阶段连续营造工程图"></canvas>
+            <div class="cad-statusbar">
+              <span id="cad-status-text">01 立牛头 · 双向推力落岸</span>
+              <b id="cad-status-step">PHASE 01 / 06</b>
+            </div>
+          </div>
+          <div id="cad-mobile-pills" class="cad-mobile-pills" aria-label="建造阶段快捷切换">
+            <button type="button" class="active">01 牛头</button>
+            <button type="button">02 三节</button>
+            <button type="button">03 五节</button>
+            <button type="button">04 锁拱</button>
+            <button type="button">05 拆架</button>
+            <button type="button">06 起廊</button>
+          </div>
+        </div>
+
+        <div class="weave-steps">
+          <article class="weave-card active">
+            <div class="step-kicker">PHASE 01 · ABUTMENT</div>
+            <h3>01 / 立牛头</h3>
+            <p>两岸石矶砌稳后，先把两条粗壮横向主梁「牛头」落位在台基之上。所有拱苗最终都承插咬合在它的卯口里，整座桥的巨大水平推力也由此稳稳落入两岸山岩。</p>
+          </article>
+          <article class="weave-card">
+            <div class="step-kicker">PHASE 02 · FIRST SYSTEM</div>
+            <h3>02 / 编三节苗</h3>
+            <p>第一系统三根长料顶出 29 米净跨，由河心临时木排架暂时撑住。注意看：此时的三节苗还只是个不稳定的「四连杆机构」，一撒手就会垮，必须等第二系统穿入。</p>
+          </article>
+          <article class="weave-card">
+            <div class="step-kicker">PHASE 03 · SECOND SYSTEM</div>
+            <h3>03 / 编五节苗</h3>
+            <p>五节苗五根短料从第一系统下方反向穿插进入，在节点上呈一上一下交错别压，把每段折角吃死在横串节点木上。双系互别的那一刻，机构质变为稳定静定结构。</p>
+          </article>
+          <article class="weave-card">
+            <div class="step-kicker">PHASE 04 · LATERAL LOCK</div>
+            <h3>04 / 锁拱定型</h3>
+            <p>打入纵向横串与斜向剪刀苗（八字撑），将七排纵肋锁成空间整体，抵御山洪冲刷与台风掀起的横向剪力。工坊中可双侧 23 步匠作模式逐一入卯验看。</p>
+          </article>
+          <article class="weave-card">
+            <div class="step-kicker">PHASE 05 · STRIKE SCAFFOLD</div>
+            <h3>05 / 拆架合龙（体验高潮）</h3>
+            <p>撤掉溪中全部临时支撑！整座木拱依靠自重发生几厘米弹性微沉后自行锁紧站稳，红色压应力流从拱顶沿两岸苗梁顺流落岸——无一墩，无一钉。</p>
+          </article>
+          <article class="weave-card">
+            <div class="step-kicker">PHASE 06 · PAVILION WEIGHT</div>
+            <h3>06 / 起廊压顶</h3>
+            <p>最后铺桥板、立八十四根廊柱、架二十间双坡瓦顶与中央重檐楼阁。廊屋重量压在编木拱背上非但不是负担，反而充当「预应力压重」，让节点越压越紧。</p>
+          </article>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section class="sec" id="data">
+  <!-- ================= CHAPTER 04: Interactive Mechanics & Counterfactual Sandbox ================= -->
+  <section class="band-dark" id="mechanics">
     <div class="wrap">
-      <div class="sechead"><span class="num">04</span><h2>数据</h2><span class="sub">一座桥的尺度</span></div>
-      <div class="datagrid">
-        <div><b>51.87<span>m</span></b><small>全长</small></div>
-        <div><b>29<span>m</span></b><small>净跨</small></div>
-        <div><b>20<span>间</span></b><small>廊屋</small></div>
-        <div><b>84<span>根</span></b><small>桥柱</small></div>
-        <div><b>0<span>颗</span></b><small>铁钉</small></div>
-        <div><b>16/26<span>级</span></b><small>东西石阶</small></div>
+      <div class="sechead">
+        <span class="num">04 / MECHANICS &amp; COUNTERFACTUAL LAB</span>
+        <h2>实时荷载与三态反事实力学沙盘</h2>
+        <span class="sub">拖动桥面荷载小车 · 亲验为什么少一系就会出事</span>
       </div>
-      <p class="note">数据参考北涧桥公开资料与泰顺县文博馆的讲解。几何、力流与节点均为示意，不是测绘模型，也不作为修缮依据。</p>
+
+      <div class="lab-shell">
+        <div class="lab-toolbar">
+          <div class="pill-group" role="group" aria-label="反事实结构工况">
+            <button type="button" class="cf-btn active" data-cf="normal">完整双系（基准）</button>
+            <button type="button" class="cf-btn" data-cf="wu">反事实 1：抽去五节苗</button>
+            <button type="button" class="cf-btn" data-cf="braces">反事实 2：抽去剪刀苗</button>
+            <button type="button" class="cf-btn" data-cf="nails">反事实 3：相传换铁钉</button>
+          </div>
+
+          <div class="lab-sliders">
+            <label for="lab-load-slider">活荷载 <b id="lab-load-val">6.0 t</b></label>
+            <input id="lab-load-slider" type="range" min="1" max="12" step="0.5" value="6">
+            <button id="lab-reset" class="btn ghost" type="button" style="padding:6px 12px;font-size:11px;">复位</button>
+          </div>
+        </div>
+
+        <div class="lab-canvas-wrap" data-cursor="DRAG LOAD">
+          <canvas id="sim-canvas" aria-label="北涧桥实时力学与反事实实验画布"></canvas>
+          <div class="lab-drag-hint">鼠标或触控左右拖动红色荷载块</div>
+        </div>
+
+        <div class="lab-telemetry">
+          <div class="tel-cell">
+            <small>LEFT THRUST · 左岸推力</small>
+            <b id="tel-thrust-l">54 kN</b>
+          </div>
+          <div class="tel-cell">
+            <small>RIGHT THRUST · 右岸推力</small>
+            <b id="tel-thrust-r">54 kN</b>
+          </div>
+          <div class="tel-cell">
+            <small>CROWN SAG · 跨中微沉示意</small>
+            <b id="tel-sag">2.7 cm</b>
+          </div>
+          <div id="tel-status-cell" class="tel-cell ok">
+            <small>SYSTEM STATE · 结构状态</small>
+            <b id="tel-status">双系互别 · 压顶稳定</b>
+          </div>
+        </div>
+
+        <div class="lab-foot">
+          <span id="lab-mode-note">完整双系：三节苗与五节苗互别嵌合，桥面自重越压越紧，对称传递水平推力入两岸牛头。</span>
+          <a id="lab-deeplink" class="btn" href="prototype/index.html?built=1" data-portal-nav="正在打开 3D 交互工坊对应实验">在 3D 工坊中打开此工况 ↗</a>
+        </div>
+      </div>
+
+      <p class="lab-disclaimer">说明：本沙盘采用简化三铰拱轴力与刚度退化数学模型（科普示意 · 非测绘/有限元依据）。关于文兴桥曾试换铁钉致使木材劈裂倾斜一说为当地<strong>相传</strong>营建掌故。</p>
     </div>
   </section>
 
-  <section class="sec" id="credits">
+  <!-- ================= CHAPTER 05: Six-Joinery Atlas Bento + Native 3D Modal ================= -->
+  <section class="band-light" id="joinery">
     <div class="wrap">
-      <div class="sechead"><span class="num">05</span><h2>制作</h2><span class="sub">工具、来源与边界</span></div>
-      <div class="creditgrid">
+      <div class="sechead">
+        <span class="num">05 / SIX-JOINT ATLAS</span>
+        <h2>六式榫卯图鉴（点击即刻展开三维装配）</h2>
+        <span class="sub">无一颗铁钉 · 严格按物理重力与嵌套次序装配</span>
+      </div>
+
+      <div class="joinery-grid">
+        <button type="button" class="joint-card" data-joint="0" data-cursor="3D INSPECT">
+          <div class="joint-top"><span class="joint-num">01 / 牛头承插</span><span class="joint-launch">打开 3D 装配 ↗</span></div>
+          <svg class="joint-svg" viewBox="0 0 240 120" aria-hidden="true">
+            <rect x="24" y="54" width="64" height="46" rx="2" fill="#4f3e2e" stroke="#d8a363" stroke-width="1.5"/>
+            <rect x="64" y="64" width="22" height="26" fill="#181410" stroke="#cf5238" stroke-width="1.2"/>
+            <polygon class="draw-hover" points="72,70 198,32 206,52 72,88" fill="#d8a363" fill-opacity="0.22" stroke="#d8a363" stroke-width="2" stroke-dasharray="320" stroke-dashoffset="0"/>
+            <line class="peg-drop" x1="75" y1="42" x2="75" y2="96" stroke="#cf5238" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <h3>牛头承插</h3>
+          <p>岸边横卧牛头暗凿实木卯槽，拱脚端头削出方榫肩直接顶入承重，最后由侧向抽销锁死防退。</p>
+        </button>
+
+        <button type="button" class="joint-card" data-joint="1" data-cursor="3D INSPECT">
+          <div class="joint-top"><span class="joint-num">02 / 搭接穿销</span><span class="joint-launch">打开 3D 装配 ↗</span></div>
+          <svg class="joint-svg" viewBox="0 0 240 120" aria-hidden="true">
+            <polygon points="20,66 135,66 135,52 105,52 105,84 20,84" fill="#d8a363" fill-opacity="0.25" stroke="#d8a363" stroke-width="1.8"/>
+            <polygon points="105,40 220,40 220,58 135,58 135,70 105,70" fill="#cf5238" fill-opacity="0.25" stroke="#cf5238" stroke-width="1.8"/>
+            <line class="peg-drop" x1="114" y1="24" x2="114" y2="94" stroke="#f2e8d5" stroke-width="2.6" stroke-linecap="round"/>
+            <line class="peg-drop" x1="128" y1="24" x2="128" y2="94" stroke="#f2e8d5" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+          <h3>搭接穿销</h3>
+          <p>同一根苗由多段圆杉咬合续接，两端各削半厚台阶交错叠合形成平齐套筒，双竖销贯穿抗剪。</p>
+        </button>
+
+        <button type="button" class="joint-card" data-joint="2" data-cursor="3D INSPECT">
+          <div class="joint-top"><span class="joint-num">03 / 别压半榫</span><span class="joint-launch">打开 3D 装配 ↗</span></div>
+          <svg class="joint-svg" viewBox="0 0 240 120" aria-hidden="true">
+            <line x1="30" y1="88" x2="210" y2="48" stroke="#d8a363" stroke-width="10" stroke-opacity="0.65" stroke-linecap="round"/>
+            <rect x="98" y="52" width="44" height="24" rx="2" fill="#2e251d" stroke="#f2e8d5" stroke-width="1.4"/>
+            <line x1="34" y1="42" x2="206" y2="76" stroke="#cf5238" stroke-width="10" stroke-opacity="0.72" stroke-linecap="round"/>
+            <line class="peg-drop" x1="120" y1="24" x2="120" y2="92" stroke="#f2e8d5" stroke-width="2.8" stroke-linecap="round"/>
+          </svg>
+          <h3>别压半榫</h3>
+          <p>外排三节苗先落底托住横串节点木，中排五节苗带半榫凹槽从上方扣入横串，三销自上锁定。</p>
+        </button>
+
+        <button type="button" class="joint-card" data-joint="3" data-cursor="3D INSPECT">
+          <div class="joint-top"><span class="joint-num">04 / 骑搭节点</span><span class="joint-launch">打开 3D 装配 ↗</span></div>
+          <svg class="joint-svg" viewBox="0 0 240 120" aria-hidden="true">
+            <line x1="24" y1="92" x2="216" y2="42" stroke="#d8a363" stroke-width="9" stroke-opacity="0.55" stroke-linecap="round"/>
+            <rect x="102" y="52" width="36" height="20" fill="#2e251d" stroke="#d8a363" stroke-width="1.3"/>
+            <polyline points="26,86 118,46 214,34" fill="none" stroke="#cf5238" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="118" cy="46" r="5" fill="#f2e8d5"/>
+          </svg>
+          <h3>骑搭节点</h3>
+          <p>在折角拐点处外排错位承托横串，中排五节苗左陡右缓折角骑搭节点木上，四销锁固绝不打架。</p>
+        </button>
+
+        <button type="button" class="joint-card" data-joint="4" data-cursor="3D INSPECT">
+          <div class="joint-top"><span class="joint-num">05 / 平苗叠压</span><span class="joint-launch">打开 3D 装配 ↗</span></div>
+          <svg class="joint-svg" viewBox="0 0 240 120" aria-hidden="true">
+            <rect x="34" y="72" width="172" height="16" rx="2" fill="#cf5238" fill-opacity="0.35" stroke="#cf5238" stroke-width="1.6"/>
+            <rect x="92" y="58" width="56" height="12" rx="1" fill="#2e251d" stroke="#f2e8d5" stroke-width="1.3"/>
+            <rect x="34" y="38" width="172" height="18" rx="2" fill="#d8a363" fill-opacity="0.32" stroke="#d8a363" stroke-width="1.6"/>
+            <line class="peg-drop" x1="106" y1="22" x2="106" y2="96" stroke="#f2e8d5" stroke-width="2.4"/>
+            <line class="peg-drop" x1="134" y1="22" x2="134" y2="96" stroke="#f2e8d5" stroke-width="2.4"/>
+          </svg>
+          <h3>平苗叠压</h3>
+          <p>拱顶平苗区段自下而上依次坐落：底层五节平苗、中层平垫块、顶层三节平苗，木销贯通三层。</p>
+        </button>
+
+        <button type="button" class="joint-card" data-joint="5" data-cursor="3D INSPECT">
+          <div class="joint-top"><span class="joint-num">06 / 柱脚暗榫</span><span class="joint-launch">打开 3D 装配 ↗</span></div>
+          <svg class="joint-svg" viewBox="0 0 240 120" aria-hidden="true">
+            <rect x="36" y="78" width="168" height="24" rx="2" fill="#3a2d22" stroke="#d8a363" stroke-width="1.5"/>
+            <rect x="104" y="78" width="32" height="16" fill="#181410" stroke="#cf5238" stroke-width="1.2"/>
+            <rect class="peg-drop" x="98" y="20" width="44" height="58" rx="2" fill="#d8a363" fill-opacity="0.28" stroke="#d8a363" stroke-width="1.8"/>
+            <rect class="peg-drop" x="108" y="78" width="24" height="14" fill="#b08048" stroke="#f2e8d5" stroke-width="1.2"/>
+          </svg>
+          <h3>柱脚暗榫</h3>
+          <p>八十四根廊柱柱脚均削方榫平肩坐实大梁顶部卯口，侧销锁柱防倾而榫肩承重，廊屋风吹不移。</p>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CHAPTER 06: Widescreen Atmospheric Cinema Gallery ================= -->
+  <section class="band-dark" id="cinema">
+    <div class="wrap">
+      <div class="sechead">
+        <span class="num">06 / ATMOSPHERE CINEMA</span>
+        <h2>四时景境与实时着色器画卷</h2>
+        <span class="sub">飞檐暮霭 · 宣纸丹青 · 工程蓝图 · 泗溪夜灯</span>
+      </div>
+
+      <div class="cinema-head-bar">
+        <span class="mono" style="color:var(--cedar);">FRAME <b id="cinema-count" style="color:var(--cream);">01 / 05</b></span>
+        <div class="cinema-nav-arrows">
+          <button id="cinema-prev" class="cinema-arrow" type="button" aria-label="上一幕">←</button>
+          <button id="cinema-next" class="cinema-arrow" type="button" aria-label="下一幕">→</button>
+        </div>
+      </div>
+
+      <div class="cinema-frame" data-cursor="CINEMA">
+        <figure class="cinema-slide active"><img src="assets/showcase-pavilion.png" alt="飞檐暮霭数字孪生实景"></figure>
+        <figure class="cinema-slide"><img src="assets/showcase-ink.png" alt="宣纸丹青传统水墨着色器"></figure>
+        <figure class="cinema-slide"><img src="assets/showcase-blueprint.png" alt="工程蓝图线框透视着色器"></figure>
+        <figure class="cinema-slide"><img src="assets/showcase-night.png" alt="泗溪夜灯廊桥灯火倒影"></figure>
+        <figure class="cinema-slide"><img src="assets/bridge-full.png" alt="全景程序化复原全貌"></figure>
+
+        <figcaption class="cinema-caption">
+          <div>
+            <h3 id="cinema-title">飞檐暮霭 · 数字孪生实景</h3>
+            <p id="cinema-desc">黄昏斜照穿透杉木廊檐，溪面水光折射双系编木拱弧影。</p>
+          </div>
+          <div id="cinema-swatches" class="cinema-swatches" aria-label="当幕色板"></div>
+        </figcaption>
+      </div>
+
+      <div class="cinema-strip">
+        <button type="button" class="cinema-thumb active"><img src="assets/showcase-pavilion.png" alt=""><span>01 飞檐暮霭</span></button>
+        <button type="button" class="cinema-thumb"><img src="assets/showcase-ink.png" alt=""><span>02 宣纸丹青</span></button>
+        <button type="button" class="cinema-thumb"><img src="assets/showcase-blueprint.png" alt=""><span>03 工程蓝图</span></button>
+        <button type="button" class="cinema-thumb"><img src="assets/showcase-night.png" alt=""><span>04 泗溪夜灯</span></button>
+        <button type="button" class="cinema-thumb"><img src="assets/bridge-full.png" alt=""><span>05 全景复原</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CHAPTER 07: Interactive Elevation Blueprint + Portal Launchpad ================= -->
+  <section class="band-light" id="dimensions">
+    <div class="wrap">
+      <div class="sechead">
+        <span class="num">07 / SCALE &amp; ARCHIVE</span>
+        <h2>一座桥的尺度与全部入口</h2>
+        <span class="sub">悬停或点击下方数据卡，立面图纸联动高亮</span>
+      </div>
+
+      <div class="elev-blueprint">
+        <div class="elev-head">
+          <span>ELEVATION BLUEPRINT · 交互式纵立面尺度图</span>
+          <span id="elev-readout">主拱净跨 29.00 m · 无石墩，全靠编木拱跨越溪面</span>
+        </div>
+        <svg class="elev-svg" viewBox="0 0 1000 260" aria-label="北涧桥纵立面尺规交互图">
+          <!-- Baseline creek & masonry banks -->
+          <line x1="30" y1="226" x2="970" y2="226" stroke="rgba(88,166,196,0.3)" stroke-dasharray="4 4"/>
+          <polygon points="30,175 180,175 205,226 30,226" fill="rgba(88,166,196,0.12)" stroke="rgba(88,166,196,0.45)"/>
+          <polygon points="970,175 820,175 795,226 970,226" fill="rgba(88,166,196,0.12)" stroke="rgba(88,166,196,0.45)"/>
+
+          <!-- Zone: total 51.87m -->
+          <g class="elev-zone" data-zone="total">
+            <line x1="90" y1="28" x2="910" y2="28" stroke="#d8a363" stroke-width="1.8"/>
+            <line x1="90" y1="20" x2="90" y2="90" stroke="#d8a363" stroke-dasharray="3 3"/>
+            <line x1="910" y1="20" x2="910" y2="90" stroke="#d8a363" stroke-dasharray="3 3"/>
+            <text x="500" y="21" text-anchor="middle" fill="#d8a363" font-size="13" font-family="monospace">TOTAL LENGTH 51.87 m</text>
+          </g>
+
+          <!-- Zone: span 29m -->
+          <g class="elev-zone active" data-zone="span">
+            <polyline points="195,180 390,104 610,104 805,180" fill="none" stroke="#d8a363" stroke-width="4.5"/>
+            <polyline points="195,180 305,134 390,112 610,112 695,134 805,180" fill="none" stroke="#cf5238" stroke-width="3.5"/>
+            <line x1="195" y1="204" x2="805" y2="204" stroke="#58a6c4" stroke-width="1.6"/>
+            <text x="500" y="198" text-anchor="middle" fill="#58a6c4" font-size="13" font-family="monospace">CLEAR SPAN 29.00 m</text>
+          </g>
+
+          <!-- Zone: 20 bays + double eave roof -->
+          <g class="elev-zone" data-zone="bays">
+            <polygon points="90,72 415,64 585,64 910,72 910,82 90,82" fill="rgba(216,163,99,0.22)" stroke="#d8a363" stroke-width="1.8"/>
+            <polygon points="410,64 438,38 562,38 590,64" fill="rgba(207,82,56,0.32)" stroke="#cf5238" stroke-width="2"/>
+          </g>
+
+          <!-- Zone: 84 columns -->
+          <g class="elev-zone" data-zone="cols" stroke="#58a6c4" stroke-width="2.2">
+            <line x1="115" y1="82" x2="115" y2="114"/><line x1="160" y1="82" x2="160" y2="114"/>
+            <line x1="205" y1="82" x2="205" y2="114"/><line x1="250" y1="82" x2="250" y2="114"/>
+            <line x1="295" y1="82" x2="295" y2="114"/><line x1="340" y1="82" x2="340" y2="114"/>
+            <line x1="385" y1="82" x2="385" y2="114"/><line x1="430" y1="82" x2="430" y2="114"/>
+            <line x1="475" y1="82" x2="475" y2="114"/><line x1="525" y1="82" x2="525" y2="114"/>
+            <line x1="570" y1="82" x2="570" y2="114"/><line x1="615" y1="82" x2="615" y2="114"/>
+            <line x1="660" y1="82" x2="660" y2="114"/><line x1="705" y1="82" x2="705" y2="114"/>
+            <line x1="750" y1="82" x2="750" y2="114"/><line x1="795" y1="82" x2="795" y2="114"/>
+            <line x1="840" y1="82" x2="840" y2="114"/><line x1="885" y1="82" x2="885" y2="114"/>
+          </g>
+
+          <!-- Zone: 0 nails joints -->
+          <g class="elev-zone" data-zone="nails" fill="#cf5238" stroke="#f2e8d5" stroke-width="1.6">
+            <circle cx="195" cy="180" r="6"/><circle cx="305" cy="134" r="6"/>
+            <circle cx="390" cy="108" r="6"/><circle cx="610" cy="108" r="6"/>
+            <circle cx="695" cy="134" r="6"/><circle cx="805" cy="180" r="6"/>
+          </g>
+
+          <!-- Zone: 16/26 stone stairs -->
+          <g class="elev-zone" data-zone="stairs" stroke="#d8a363" stroke-width="2.5" fill="none">
+            <polyline points="42,174 56,174 56,162 70,162 70,150 84,150 84,138 98,138 98,114"/>
+            <polyline points="962,174 946,174 946,160 932,160 932,146 918,146 918,132 904,132 904,114"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="dim-grid">
+        <button type="button" class="dim-card" data-zone="total"><b>51.87<span>m</span></b><small>全长 · TOTAL</small></button>
+        <button type="button" class="dim-card active" data-zone="span"><b>29<span>m</span></b><small>净跨 · CLEAR SPAN</small></button>
+        <button type="button" class="dim-card" data-zone="bays"><b>20<span>间</span></b><small>廊屋 · CORRIDOR</small></button>
+        <button type="button" class="dim-card" data-zone="cols"><b>84<span>根</span></b><small>桥柱 · COLUMNS</small></button>
+        <button type="button" class="dim-card" data-zone="nails"><b>0<span>颗</span></b><small>铁钉 · ZERO NAILS</small></button>
+        <button type="button" class="dim-card" data-zone="stairs"><b>16/26<span>级</span></b><small>东西石阶 · STAIRS</small></button>
+      </div>
+
+      <!-- Grand Interactive Launchpad -->
+      <div class="portal-grid">
+        <a class="portal-card" href="showcase/index.html" data-portal-nav="正在进入 3D 数字孪生大展">
+          <div>
+            <span class="p-tag">EXPERIENCE 01 · DIGITAL TWIN</span>
+            <h3>3D 数字孪生大展</h3>
+            <p>HDR 实时光照、水面镜像倒影、四时天色、水墨/蓝图着色器与爆炸拆解视图。</p>
+          </div>
+          <span class="p-go">立即进入展馆 ↗</span>
+        </a>
+
+        <a class="portal-card" href="prototype/index.html" data-portal-nav="正在开启亲手编梁工坊">
+          <div>
+            <span class="p-tag">EXPERIENCE 02 · WORKSHOP</span>
+            <h3>亲手编梁工坊</h3>
+            <p>速览 14 步或匠作 23 步亲自编梁搭桥，完成拆架合龙与三态反事实实验。</p>
+          </div>
+          <span class="p-go">进入动手编梁 ↗</span>
+        </a>
+
+        <button type="button" class="portal-card" data-open-gallery="0">
+          <div>
+            <span class="p-tag">EXPERIENCE 03 · IN-PLACE 3D</span>
+            <h3>六式榫卯三维图鉴</h3>
+            <p>无需离开本页，直接唤醒独立三维榫卯舞台逐式拖拽旋转、滑动装配进退。</p>
+          </div>
+          <span class="p-go">在本页打开 3D 图鉴 ↗</span>
+        </button>
+
+        <a class="portal-card" href="showcase/director.html" data-portal-nav="正在载入 60 秒电影导览">
+          <div>
+            <span class="p-tag">EXPERIENCE 04 · FILM MODE</span>
+            <h3>60 秒建筑电影导览</h3>
+            <p>全自动运镜从水下拱腹穿过，依次完成装配生长与四时天光演变叙事。</p>
+          </div>
+          <span class="p-go">观看导览影片 ↗</span>
+        </a>
+      </div>
+
+      <div class="credits-grid" id="credits">
         <div>
-          <h3>工具</h3>
-          <p>Three.js r128 · 原生 JavaScript</p>
-          <p>程序化几何 / 环境 / 榫卯节点 / 石阶 / WebAudio / 语音合成</p>
-          <p>单文件，无构建，本地可开</p>
+          <h3>技术栈与独立运行架构</h3>
+          <p>Three.js r128 · 原生 JavaScript · 自定义 GLSL 着色器</p>
+          <p>程序化木构几何 / 水面反射 / 榫卯实体切槽 / WebAudio 微音效</p>
+          <p>零外部 CDN、零构建工具、支持离线本地完整运行</p>
         </div>
         <div>
-          <h3>参考</h3>
-          <p>北涧桥 · 泰顺县文博馆陈松年讲解</p>
+          <h3>文献与实景参考</h3>
+          <p>泰顺泗溪北涧桥公开测绘资料与泰顺县文博馆陈松年木作讲解</p>
           <p>刘妍《编木拱桥：技术与社会史》</p>
           <p>刘杰《中国木拱廊桥建筑艺术》</p>
         </div>
         <div>
-          <h3>边界</h3>
-          <p>非商业交互原型。桥体为风格化复原，不是测绘模型。</p>
-          <p>力流用简化三铰拱轴力模型，标为「示意」，不是有限元。</p>
+          <h3>边界声明</h3>
+          <p>非商业数字交互与科普作品，模型与力学展示为科普风格化复原。</p>
+          <p>数据参照公开资料整理，不作为真实建筑工程测绘与修缮施工依据。</p>
         </div>
-      </div>
-      <div class="endcta">
-        <a class="btn" href="prototype/index.html?auto=1" target="_blank" rel="noopener">进入造桥 ↗</a>
-        <a class="btn ghost" href="prototype/index.html?built=1" target="_blank" rel="noopener">直接看结构 ↗</a>
       </div>
     </div>
   </section>
 </main>
 
-<footer>
+<footer class="site-foot">
   <div class="wrap footin">
     <div class="f1">编梁 <em>·</em> 北涧桥</div>
-    <div class="f2">2026 · 泰顺泗溪<br>DESIGNED &amp; BUILT IN CODE</div>
+    <div class="f2">2026 · 泰顺泗溪<br>DIGITAL MONOGRAPH &amp; INTERACTIVE TIMBER ARCH</div>
   </div>
 </footer>
 
+<!-- Strict Local Script Order (Zero CDN) -->
+<script src="prototype/vendor/three.min.js"></script>
+<script src="prototype/vendor/OrbitControls.js"></script>
+<script src="prototype/joint-gallery.js"></script>
+<script src="portal/portal-webgl.js"></script>
+<script src="portal/portal-sim.js"></script>
+<script src="portal/portal-app.js"></script>
 </body>
 </html>

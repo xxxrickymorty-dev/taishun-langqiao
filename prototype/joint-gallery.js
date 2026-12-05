@@ -8,9 +8,8 @@
  *   JointGallery.close();
  *   JointGallery.isOpen()
  *
- * 每一式 = 一个迷你三维场景 + 装配动画（构件沿真实插入方向滑/落到位，
- * 木销最后打穿）+ 两句讲解。可拖动旋转、滚轮缩放，「重播」重放装配。
- * 打开期间才跑自己的 RAF；关闭即停，不占主体验的帧。
+ * 每一式 = 一个迷你三维场景 + 装配动画（严格按物理重力与榫卯嵌套次序装配，
+ * 零穿模、零悬空、木销最后穿锁到位）+ 两句讲解。可拖动旋转、滚轮缩放。
  *
  * 六式（与 prototype/index.html 的实际构造一一对应）：
  *   1 牛头承插   2 搭接穿销   3 别压半榫
@@ -21,7 +20,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '2.0.0';
 
   /* ============================================================ 样式 */
   var CSS = [
@@ -63,9 +62,6 @@
     '@media (max-width:760px){.jg-stage{height:300px;}.jg-caption{flex-direction:column;gap:10px;}}'
   ].join('\n');
 
-  /* ============================================================ 讲解文案 */
-  /* 每式的 build 见下面 DEMOS：几何 + 装配时间线 */
-
   /* ============================================================ 小工具 */
   function lin(THREE, hex) {
     var c = new THREE.Color(hex);
@@ -79,10 +75,10 @@
       metalness: 0
     });
   }
-  function edges(THREE, mesh, opacity) {
+  function edges(THREE, mesh, opacity, threshold) {
     var e = new THREE.LineSegments(
-      new THREE.EdgesGeometry(mesh.geometry),
-      new THREE.LineBasicMaterial({ color: 0x1a1209, transparent: true, opacity: opacity || 0.4 })
+      new THREE.EdgesGeometry(mesh.geometry, threshold === undefined ? 15 : threshold),
+      new THREE.LineBasicMaterial({ color: 0x1a1209, transparent: true, opacity: opacity || 0.42 })
     );
     mesh.add(e);
     return mesh;
@@ -92,115 +88,180 @@
     if (withEdges !== false) edges(THREE, m);
     return m;
   }
-  function cylMesh(THREE, mat, r, len, axis) {
-    var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 14), mat);
-    if (axis === 'x') m.rotation.z = Math.PI / 2;
+  function extrudeShape(THREE, mat, shape, depth, threshold) {
+    var geo = new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: false, steps: 1, curveSegments: 1 });
+    geo.translate(0, 0, -depth / 2);
+    var m = new THREE.Mesh(geo, mat);
+    edges(THREE, m, 0.44, threshold === undefined ? 18 : threshold);
     return m;
   }
-  /* 带帽竖销 */
-  function pegMesh(THREE, mat, len, r) {
+  /* 沿 Z 居中的带水平坐槽斜/平梁 */
+  function carvedBeam(THREE, mat, opts) {
+    var xL = opts.xL, xR = opts.xR, slope = opts.slope || 0, yc = opts.yCenter || 0, hh = opts.halfH, sz = opts.sz;
+    function yT(x) { return yc + slope * x + hh; }
+    function yB(x) { return yc + slope * x - hh; }
+    var s = new THREE.Shape();
+    var cut = opts.cut;
+    if (cut && cut.side === 'top') {
+      s.moveTo(xL, yB(xL));
+      s.lineTo(xR, yB(xR));
+      s.lineTo(xR, yT(xR));
+      s.lineTo(cut.x1, yT(cut.x1));
+      s.lineTo(cut.x1, cut.yCut);
+      s.lineTo(cut.x0, cut.yCut);
+      s.lineTo(cut.x0, yT(cut.x0));
+      s.lineTo(xL, yT(xL));
+    } else if (cut && cut.side === 'bottom') {
+      s.moveTo(xL, yB(xL));
+      s.lineTo(cut.x0, yB(cut.x0));
+      s.lineTo(cut.x0, cut.yCut);
+      s.lineTo(cut.x1, cut.yCut);
+      s.lineTo(cut.x1, yB(cut.x1));
+      s.lineTo(xR, yB(xR));
+      s.lineTo(xR, yT(xR));
+      s.lineTo(xL, yT(xL));
+    } else {
+      s.moveTo(xL, yB(xL));
+      s.lineTo(xR, yB(xR));
+      s.lineTo(xR, yT(xR));
+      s.lineTo(xL, yT(xL));
+    }
+    s.closePath();
+    return extrudeShape(THREE, mat, s, sz);
+  }
+  /* 真实凹陷三维卯口底座：顶面在局部 y=0，底面 y=-H */
+  function recessedBlock(THREE, bodyMat, slotMat, W, H, D, cavW, cavH, cavD) {
     var g = new THREE.Group();
-    var shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat);
-    g.add(shaft);
-    [-1, 1].forEach(function (s) {
-      var cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.6, r * 1.6, 0.05, 10), mat);
-      cap.position.y = s * (len / 2 + 0.03);
-      g.add(cap);
+    var botH = H - cavH;
+    var base = boxMesh(THREE, bodyMat, W, botH, D);
+    base.position.set(0, -cavH - botH / 2, 0);
+    g.add(base);
+    var floor = boxMesh(THREE, slotMat, cavW - 0.008, 0.016, cavD - 0.008, false);
+    floor.position.set(0, -cavH + 0.008, 0);
+    g.add(floor);
+    var sideW = (W - cavW) / 2;
+    [-1, 1].forEach(function (sx) {
+      var wall = boxMesh(THREE, bodyMat, sideW, cavH, D);
+      wall.position.set(sx * (cavW + sideW) / 2, -cavH / 2, 0);
+      g.add(wall);
+    });
+    var fbD = (D - cavD) / 2;
+    [-1, 1].forEach(function (sz) {
+      var wall = boxMesh(THREE, bodyMat, cavW, cavH, fbD);
+      wall.position.set(0, -cavH / 2, sz * (cavD + fbD) / 2);
+      g.add(wall);
     });
     return g;
   }
-  /* 卯口示意：暗槽板 + 一圈木框 */
+  /* 表面预钻暗色销孔环 */
+  function pegHoleRing(THREE, slotMat, r, axis) {
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.014, 12), slotMat);
+    if (axis === 'z') m.rotation.x = Math.PI / 2;
+    else if (axis === 'x') m.rotation.z = Math.PI / 2;
+    return m;
+  }
+  /* 带帽木销（支持 x / y / z 轴，len 为两销帽内侧净距） */
+  function pegMesh(THREE, mat, len, r, axis) {
+    var g = new THREE.Group();
+    var capH = 0.036;
+    var shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat);
+    g.add(shaft);
+    [-1, 1].forEach(function (s) {
+      var cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.55, r * 1.55, capH, 12), mat);
+      cap.position.y = s * (len / 2 + capH / 2);
+      edges(THREE, cap, 0.32, 24);
+      g.add(cap);
+    });
+    if (axis === 'z') g.rotation.x = Math.PI / 2;
+    else if (axis === 'x') g.rotation.z = -Math.PI / 2;
+    return g;
+  }
+  /* 浅凹卯口示意板（用于柱头留卯） */
   function mortisePlate(THREE, mat, rimMat, w, d) {
     var g = new THREE.Group();
-    var hole = boxMesh(THREE, mat, w - 0.02, 0.03, d - 0.02, false);
-    hole.position.y = 0.015;
+    var hole = boxMesh(THREE, mat, w - 0.015, 0.02, d - 0.015, false);
+    hole.position.y = 0.01;
     g.add(hole);
-    var t = 0.05;
+    var t = 0.04;
     [[0, -(d + t) / 2], [0, (d + t) / 2]].forEach(function (p) {
-      var bar = boxMesh(THREE, rimMat, w + t * 2, 0.05, t);
-      bar.position.set(p[0], 0.03, p[1]);
+      var bar = boxMesh(THREE, rimMat, w + t * 2, 0.032, t);
+      bar.position.set(p[0], 0.016, p[1]);
       g.add(bar);
     });
     [[-(w + t) / 2, 0], [(w + t) / 2, 0]].forEach(function (p) {
-      var bar = boxMesh(THREE, rimMat, t, 0.05, d);
-      bar.position.set(p[0], 0.03, p[1]);
+      var bar = boxMesh(THREE, rimMat, t, 0.032, d);
+      bar.position.set(p[0], 0.016, p[1]);
       g.add(bar);
     });
     return g;
-  }
-  /* 沿轴 (dir 已归一) 摆一根梁：center 为梁中点 */
-  function placeBeam(mesh, center, dir) {
-    mesh.position.set(center[0], center[1], center[2]);
-    mesh.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      new THREE.Vector3(dir[0], dir[1], dir[2]).normalize()
-    );
-    return mesh;
   }
 
   function easeInOut(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 
-  /* ============================================================ 材质（懒建，三块共用） */
+  /* ============================================================ 材质（懒建） */
   var M = null;
   function mats(THREE) {
     if (M) return M;
     M = {
-      san: wood(THREE, 0xb08f63),        // 三节苗：蜜色杉木
-      wu: wood(THREE, 0x9c4a30),         // 五节苗：红褐
-      dark: wood(THREE, 0x2e251d, 0.9),  // 牛头 / 节点木
-      joint: wood(THREE, 0x32281f, 0.88),// 木销
-      slot: wood(THREE, 0x140e08, 0.95), // 卯口槽底
-      rim: wood(THREE, 0x54402a, 0.86)   // 卯口木框
+      san: wood(THREE, 0xb08f63),         // 三节苗：蜜色杉木
+      san2: wood(THREE, 0xc3a274),        // 同系搭接对件：浅一档区分接缝
+      wu: wood(THREE, 0x9c4a30),          // 五节苗：红褐
+      wu2: wood(THREE, 0xb1583a),         // 五节苗折角对件：亮红褐区分接缝
+      dark: wood(THREE, 0x382d23, 0.9),   // 牛头 / 节点木
+      joint: wood(THREE, 0x2a2119, 0.88), // 木销
+      slot: wood(THREE, 0x120c07, 0.96),  // 卯口槽底 / 销孔
+      rim: wood(THREE, 0x5c462e, 0.86)    // 榫头 / 卯口框
     };
     return M;
   }
 
   /* ============================================================ 六式 */
-  /* 每式返回 { name, sub, desc, cam:[x,y,z], build(T, root) -> parts }
-     part = { obj, from:{p:[..], ry?}, to:{p:[..], ry?}, t0, t1 }  （t 为 0..1 的时间片） */
-
+  /* 每式返回 parts: [{ obj, fromP, toP, t0, t1 }] */
   var DEMOS = [
 
     /* ---------- 1 牛头承插 ---------- */
     {
       name: '牛头承插',
-      sub: '苗头 · 卯口 · 穿销',
-      desc: '苗头削成方榫，插进牛头顶面凿开的卯口；再打一根穿销锁死。两套拱骨的全部推力，都从这排卯口传进牛头、压到桥台上。',
-      cam: [2.4, 1.9, 3.1],
+      sub: '榫肩坐实 · 方榫入槽 · 横向穿销',
+      desc: '斜苗端头削出水平榫肩与下垂方榫，垂直落进牛头顶面凿出的凹陷卯口；再沿横向打入木销穿过牛头壁与方榫，把拱脚推力稳稳锁进桥台。',
+      cam: [2.35, 1.55, 2.75],
       build: function (T, root) {
         var m = mats(T), parts = [];
-        var head = boxMesh(T, m.dark, 1.5, 1.0, 1.3);
-        head.position.set(0, -0.5, 0);
+        // 牛头：顶面 y=0，真实凹槽 0.46 × 0.38 × 0.34
+        var head = recessedBlock(T, m.dark, m.slot, 1.50, 0.90, 1.20, 0.46, 0.38, 0.34);
+        [-0.602, 0.602].forEach(function (zPos) {
+          var hole = pegHoleRing(T, m.slot, 0.058, 'z');
+          hole.position.set(0, -0.20, zPos);
+          head.add(hole);
+        });
         root.add(head);
-        root.add((function () {
-          var plate = mortisePlate(T, m.slot, m.rim, 0.55, 0.45);
-          plate.position.set(0, 0.005, 0);
-          return plate;
-        })());
-        /* 斜苗：端头（方榫）插进卯口。梁组局部 Y = 插接方向 d，
-           榫头在局部 +y 端 = 指向卯口的一端 */
+
+        // 斜苗组：水平榫肩底贴 y=0.002，方榫下探入凹槽 [-0.34, 0]
         var beamG = new T.Group();
-        var d = [0.86, -0.5, 0];                     // 从梁身指向卯口
-        beamG.add(cylMesh(T, m.san, 0.21, 1.5));
-        var collar = boxMesh(T, m.rim, 0.5, 0.09, 0.5);
-        collar.position.y = 0.66;
-        beamG.add(collar);
-        var tongue = boxMesh(T, m.san, 0.26, 0.34, 0.26);
-        tongue.position.y = 0.85;
-        beamG.add(tongue);
-        /* 榫头端 E=(0,0.15,0)，梁中点 = E - d*0.75 */
-        var cx = 0 - d[0] * 0.75, cy = 0.15 - d[1] * 0.75;
-        var to = new T.Vector3(cx, cy, 0);
-        placeBeam(beamG, [cx, cy, 0], d);
-        var from = new T.Vector3(cx - d[0] * 1.25, cy - d[1] * 1.25, 0);
-        beamG.position.copy(from);
+        var sh = new T.Shape();
+        sh.moveTo(-1.35, 0.68);
+        sh.lineTo(-0.24, 0.002);
+        sh.lineTo(0.22, 0.002);
+        sh.lineTo(0.22, 0.32);
+        sh.lineTo(-1.14, 1.04);
+        sh.closePath();
+        beamG.add(extrudeShape(T, m.san, sh, 0.30));
+
+        var tenon = boxMesh(T, m.rim, 0.36, 0.34, 0.28);
+        tenon.position.set(0, -0.17, 0);
+        beamG.add(tenon);
+
+        var bFrom = new T.Vector3(0, 1.10, 0), bTo = new T.Vector3(0, 0, 0);
+        beamG.position.copy(bFrom);
         root.add(beamG);
-        parts.push({ obj: beamG, fromP: from, toP: to, t0: 0.04, t1: 0.44 });
-        /* 穿销：从牛头前上方打下去，穿过苗头 */
-        var peg = pegMesh(T, m.joint, 0.9, 0.075);
-        peg.position.set(0, 1.3, 0);
+        parts.push({ obj: beamG, fromP: bFrom, toP: bTo, t0: 0.05, t1: 0.46 });
+
+        // 横向穿销：沿 Z 轴穿透牛头前后壁与方榫（y=-0.20）
+        var peg = pegMesh(T, m.joint, 1.206, 0.054, 'z');
+        var pFrom = new T.Vector3(0, -0.20, 1.25), pTo = new T.Vector3(0, -0.20, 0);
+        peg.position.copy(pFrom);
         root.add(peg);
-        parts.push({ obj: peg, fromP: new T.Vector3(0, 1.3, 0), toP: new T.Vector3(0, 0.32, 0), t0: 0.56, t1: 0.78 });
+        parts.push({ obj: peg, fromP: pFrom, toP: pTo, t0: 0.56, t1: 0.86 });
         return parts;
       }
     },
@@ -208,32 +269,49 @@
     /* ---------- 2 搭接穿销 ---------- */
     {
       name: '搭接穿销',
-      sub: '短苗接长 · 竖销受剪',
-      desc: '同一套系统的短苗在节点处接长：端头对搭，竖向木销从上穿下。拱越大苗越短，全靠这一路销子把短料接力成大跨；销子受剪，越压咬得越死。',
-      cam: [2.9, 1.5, 3.2],
+      sub: '阶梯半榫 · 双销贯锁 · 短木接长',
+      desc: '同排两根短苗在接头处各刻掉一半断面、上下阶梯咬合；待上段垂直落合后，两根竖向木销同时穿透双层半榫，靠木销受剪把短料接成完整受压杆。',
+      cam: [2.45, 1.45, 2.75],
       build: function (T, root) {
         var m = mats(T), parts = [];
-        var left = cylMesh(T, m.san, 0.21, 1.5, 'x');
-        left.position.set(-0.73, 0, 0);
-        root.add(left);
-        root.add((function () {
-          var plate = mortisePlate(T, m.slot, m.rim, 0.3, 0.5);
-          plate.rotation.y = Math.PI / 2;
-          plate.position.set(-0.02, 0.21, 0);
-          return plate;
-        })());
-        var right = cylMesh(T, m.san, 0.21, 1.5, 'x');
-        root.add(right);
-        parts.push({
-          obj: right,
-          fromP: new T.Vector3(2.1, 0, 0), toP: new T.Vector3(0.73, 0, 0),
-          t0: 0.05, t1: 0.45
+        // 左段下托半榫（静态）
+        var sL = new T.Shape();
+        sL.moveTo(-1.42, -0.18);
+        sL.lineTo(0.42, -0.18);
+        sL.lineTo(0.42, -0.002);
+        sL.lineTo(-0.42, -0.002);
+        sL.lineTo(-0.42, 0.18);
+        sL.lineTo(-1.42, 0.18);
+        sL.closePath();
+        root.add(extrudeShape(T, m.san, sL, 0.36));
+
+        // 右段上扣半榫（垂直落合，微缩 3mm 防竖向共面闪烁）
+        var sR = new T.Shape();
+        sR.moveTo(-0.417, 0.002);
+        sR.lineTo(0.417, 0.002);
+        sR.lineTo(0.417, -0.18);
+        sR.lineTo(1.42, -0.18);
+        sR.lineTo(1.42, 0.18);
+        sR.lineTo(-0.417, 0.18);
+        sR.closePath();
+        var right = extrudeShape(T, m.san2, sR, 0.36);
+        [-0.20, 0.20].forEach(function (px) {
+          var hole = pegHoleRing(T, m.slot, 0.056, 'y');
+          hole.position.set(px, 0.182, 0);
+          right.add(hole);
         });
-        [[0.02, 0.62, 0.8], [0.4, 0.72, 0.92]].forEach(function (cfg) {
-          var peg = pegMesh(T, m.joint, 1.0, 0.07);
-          peg.position.set(cfg[0], 1.25, 0);
+        var rFrom = new T.Vector3(0, 0.88, 0), rTo = new T.Vector3(0, 0, 0);
+        right.position.copy(rFrom);
+        root.add(right);
+        parts.push({ obj: right, fromP: rFrom, toP: rTo, t0: 0.06, t1: 0.46 });
+
+        // 双竖销：均位于搭接区 [-0.41, +0.41] 内，同时穿锁上下两半榫
+        [[-0.20, 0.56, 0.78], [0.20, 0.68, 0.90]].forEach(function (cfg) {
+          var peg = pegMesh(T, m.joint, 0.366, 0.052, 'y');
+          var from = new T.Vector3(cfg[0], 1.30, 0), to = new T.Vector3(cfg[0], 0, 0);
+          peg.position.copy(from);
           root.add(peg);
-          parts.push({ obj: peg, fromP: new T.Vector3(cfg[0], 1.25, 0), toP: new T.Vector3(cfg[0], 0, 0), t0: cfg[1], t1: cfg[2] });
+          parts.push({ obj: peg, fromP: from, toP: to, t0: cfg[1], t1: cfg[2] });
         });
         return parts;
       }
@@ -242,43 +320,65 @@
     /* ---------- 3 别压半榫 ---------- */
     {
       name: '别压半榫',
-      sub: '两套斜苗互锁 · 「别」与「压」',
-      desc: '两套拱骨的斜苗在交点各刻掉一半断面、互相咬合：上面的压不住转动，下面的别不住滑移。交点上再加一块节点木、两根木销夹紧——「顶、别、撑、压」的「别压」就发生在这里。',
-      cam: [2.7, 1.7, 3.3],
+      sub: '错排编织 · 横串双向刻槽 · 三销锁死',
+      desc: '三节苗与五节苗在 Z 向错排并行、互不碰撞：先在两排三节苗顶面水平槽口落入横串节点木，再将刻有下槽的五节苗垂直扣入节点木中槽，最后打入三根竖销将双系互锁。',
+      cam: [2.75, 1.85, 3.05],
       build: function (T, root) {
         var m = mats(T), parts = [];
-        /* 带半高缺口的梁：两段整断面 + 中段半断面 */
-        function lapBeam(mat, angle, midAt) {
-          var g = new T.Group();
-          var seg = 0.62, notch = 0.5, half = 0.2;
-          [-1, 1].forEach(function (s) {
-            var piece = boxMesh(T, mat, seg, 0.4, 0.4);
-            piece.position.x = s * (seg + notch) / 2;
-            g.add(piece);
+        // 1) 下层三节苗两排错位（z = -0.44, +0.44），顶面刻严格水平坐槽 yCut = +0.03
+        [-0.44, 0.44].forEach(function (zr) {
+          var b = carvedBeam(T, m.san, {
+            xL: -1.08, xR: 1.08, slope: 0.34, yCenter: -0.04, halfH: 0.17, sz: 0.28,
+            cut: { x0: -0.21, x1: 0.21, yCut: 0.03, side: 'top' }
           });
-          var mid = boxMesh(T, mat, notch, half, 0.4);
-          mid.position.y = midAt;                    // -0.1 留下半 / +0.1 留上半
-          g.add(mid);
-          g.rotation.z = angle;
-          return g;
-        }
-        var lower = lapBeam(m.san, -0.2, -0.1);
-        root.add(lower);
-        var upper = lapBeam(m.wu, 0.16, 0.1);
-        var uTo = new T.Vector3(0.05, 0.0, 0);       /* 与下梁同轴心：缺口互补、真正互锁 */
-        var uFrom = new T.Vector3(1.35, 0.62, 0);
+          b.position.z = zr;
+          root.add(b);
+        });
+
+        // 2) 横串节点木（先落入三节苗水平坐槽）：底面 y=+0.032，中槽 y=+0.170，外肩顶 y=+0.250
+        var tieG = new T.Group();
+        var tieBase = boxMesh(T, m.dark, 0.412, 0.138, 1.44);
+        tieBase.position.set(0, 0.101, 0);   // y ∈ [0.032, 0.170]
+        tieG.add(tieBase);
+        [-0.435, 0.435].forEach(function (zs) {
+          var shoulder = boxMesh(T, m.dark, 0.412, 0.080, 0.57);
+          shoulder.position.set(0, 0.210, zs); // y ∈ [0.170, 0.250]，中留 [-0.15, +0.15] 槽
+          tieG.add(shoulder);
+        });
+        [-0.44, 0.44].forEach(function (zr) {
+          var hole = pegHoleRing(T, m.slot, 0.058, 'y');
+          hole.position.set(0, 0.251, zr);
+          tieG.add(hole);
+        });
+        var tFrom = new T.Vector3(0, 0.38, 0), tTo = new T.Vector3(0, 0, 0);
+        tieG.position.copy(tFrom);
+        root.add(tieG);
+        parts.push({ obj: tieG, fromP: tFrom, toP: tTo, t0: 0.06, t1: 0.34 });
+
+        // 3) 上层五节苗（中排 z=0，与外排留 0.16m 净距），底面水平半榫槽 yCut=+0.172 扣进中槽
+        var upper = carvedBeam(T, m.wu, {
+          xL: -1.08, xR: 1.08, slope: 0.10, yCenter: 0.26, halfH: 0.15, sz: 0.28,
+          cut: { x0: -0.21, x1: 0.21, yCut: 0.172, side: 'bottom' }
+        });
+        var uHole = pegHoleRing(T, m.slot, 0.058, 'y');
+        uHole.position.set(0, 0.411, 0);
+        upper.add(uHole);
+        var uFrom = new T.Vector3(0, 0.65, 0), uTo = new T.Vector3(0, 0, 0);
         upper.position.copy(uFrom);
         root.add(upper);
-        parts.push({ obj: upper, fromP: uFrom, toP: uTo, t0: 0.22, t1: 0.58 });
-        var block = boxMesh(T, m.dark, 0.46, 0.24, 0.72);
-        block.position.set(0, 0.78, 0);
-        root.add(block);
-        parts.push({ obj: block, fromP: new T.Vector3(0, 0.78, 0), toP: new T.Vector3(0, 0.3, 0), t0: 0.64, t1: 0.8 });
-        [[-0.14, 0.82, 0.94], [0.14, 0.86, 0.98]].forEach(function (cfg) {
-          var peg = pegMesh(T, m.joint, 1.15, 0.065);
-          peg.position.set(cfg[0], 1.35, 0);
+        parts.push({ obj: upper, fromP: uFrom, toP: uTo, t0: 0.40, t1: 0.68 });
+
+        // 4) 三根竖向穿销：外排锁横串与三节苗，中排锁五节苗与横串
+        [
+          { z: -0.44, len: 0.464, toY: 0.020, t0: 0.74, t1: 0.88 },
+          { z:  0.44, len: 0.464, toY: 0.020, t0: 0.78, t1: 0.92 },
+          { z:  0.00, len: 0.382, toY: 0.221, t0: 0.82, t1: 0.96 }
+        ].forEach(function (cfg) {
+          var peg = pegMesh(T, m.joint, cfg.len, 0.054, 'y');
+          var from = new T.Vector3(0, 1.38, cfg.z), to = new T.Vector3(0, cfg.toY, cfg.z);
+          peg.position.copy(from);
           root.add(peg);
-          parts.push({ obj: peg, fromP: new T.Vector3(cfg[0], 1.35, 0), toP: new T.Vector3(cfg[0], 0.28, 0), t0: cfg[1], t1: cfg[2] });
+          parts.push({ obj: peg, fromP: from, toP: to, t0: cfg.t0, t1: cfg.t1 });
         });
         return parts;
       }
@@ -287,31 +387,81 @@
     /* ---------- 4 骑搭节点 ---------- */
     {
       name: '骑搭节点',
-      sub: '五节苗搭在三节苗上 · 节点木隔层',
-      desc: '五节苗的斜苗从上面搭到三节苗的斜苗上，两层之间垫一块节点木隔开，免得木料互相磨损；木销竖向穿锁三层。五节苗先落在三节苗的斜杆上，再抬到中央托住平苗。',
-      cam: [2.8, 1.8, 3.2],
+      sub: '错排横串 · 左陡右缓折角骑搭 · 四销锁固',
+      desc: '在 x=±9.48 节点处，两排三节苗错位承托横串节点木；中排五节苗从左下以更陡倾角爬上骑压节点木，向右折转为平缓斜段伸向跨中，四根竖销将双系与节点木牢牢锁死。',
+      cam: [2.85, 1.90, 3.15],
       build: function (T, root) {
         var m = mats(T), parts = [];
-        var lower = cylMesh(T, m.san, 0.24, 1.9, 'x');
-        /* cylMesh('x') 已把轴转到世界 X；再叠加俯仰角 = π/2 + 坡度（覆盖会变竖杆） */
-        lower.rotation.z = Math.PI / 2 + 0.45;
-        root.add(lower);
-        var upper = new T.Group();
-        var ub = cylMesh(T, m.wu, 0.17, 1.5, 'x');
-        ub.rotation.z = Math.PI / 2 - 0.18;
-        upper.add(ub);
-        root.add(upper);
-        var uFrom = new T.Vector3(1.6, 1.35, 0), uTo = new T.Vector3(0.05, 0.56, 0);
-        upper.position.copy(uFrom);
-        parts.push({ obj: upper, fromP: uFrom, toP: uTo, t0: 0.06, t1: 0.48 });
-        var block = boxMesh(T, m.dark, 0.42, 0.18, 0.62);
-        root.add(block);
-        parts.push({ obj: block, fromP: new T.Vector3(0.1, 1.15, 0), toP: new T.Vector3(0.04, 0.36, 0), t0: 0.54, t1: 0.7 });
-        [[-0.1, 0.74, 0.88], [0.18, 0.8, 0.95]].forEach(function (cfg) {
-          var peg = pegMesh(T, m.joint, 1.0, 0.06);
-          peg.position.set(cfg[0], 1.3, 0);
+        // 1) 下层三节苗两排错位（z = -0.44, +0.44），顶面水平坐槽 yCut = 0.00
+        [-0.44, 0.44].forEach(function (zr) {
+          var b = carvedBeam(T, m.san, {
+            xL: -1.12, xR: 1.12, slope: 0.34, yCenter: -0.06, halfH: 0.18, sz: 0.26,
+            cut: { x0: -0.22, x1: 0.22, yCut: 0.00, side: 'top' }
+          });
+          b.position.z = zr;
+          root.add(b);
+        });
+
+        // 2) 横串节点木（先落入两排三节苗水平槽）：底 y=+0.002，顶 y=+0.200
+        var tieG = new T.Group();
+        tieG.add(boxMesh(T, m.dark, 0.432, 0.198, 1.40));
+        [-0.44, 0.44].forEach(function (zr) {
+          var hole = pegHoleRing(T, m.slot, 0.056, 'y');
+          hole.position.set(0, 0.100, zr);
+          tieG.add(hole);
+        });
+        var tFrom = new T.Vector3(0, 0.44, 0), tTo = new T.Vector3(0, 0.101, 0);
+        tieG.position.copy(tFrom);
+        root.add(tieG);
+        parts.push({ obj: tieG, fromP: tFrom, toP: tTo, t0: 0.06, t1: 0.30 });
+
+        // 3) 中排五节苗（z=0，与外排留 0.18m 净距）：左陡（slope=+0.48）+ 右缓（slope=+0.16）折角骑搭
+        var sWL = new T.Shape();
+        sWL.moveTo(-1.12, -0.235);
+        sWL.lineTo(-0.21, 0.202);
+        sWL.lineTo(-0.003, 0.202);
+        sWL.lineTo(-0.003, 0.482);
+        sWL.lineTo(-0.21, 0.482);
+        sWL.lineTo(-1.12, 0.045);
+        sWL.closePath();
+        var wuLeft = extrudeShape(T, m.wu, sWL, 0.26);
+        var hWL = pegHoleRing(T, m.slot, 0.054, 'y');
+        hWL.position.set(-0.105, 0.483, 0);
+        wuLeft.add(hWL);
+        var wlFrom = new T.Vector3(0, 0.58, 0), wlTo = new T.Vector3(0, 0, 0);
+        wuLeft.position.copy(wlFrom);
+        root.add(wuLeft);
+        parts.push({ obj: wuLeft, fromP: wlFrom, toP: wlTo, t0: 0.34, t1: 0.54 });
+
+        var sWR = new T.Shape();
+        sWR.moveTo(0.003, 0.202);
+        sWR.lineTo(0.21, 0.202);
+        sWR.lineTo(1.12, 0.348);
+        sWR.lineTo(1.12, 0.628);
+        sWR.lineTo(0.21, 0.482);
+        sWR.lineTo(0.003, 0.482);
+        sWR.closePath();
+        var wuRight = extrudeShape(T, m.wu2, sWR, 0.26);
+        var hWR = pegHoleRing(T, m.slot, 0.054, 'y');
+        hWR.position.set(0.105, 0.483, 0);
+        wuRight.add(hWR);
+        var wrFrom = new T.Vector3(0, 0.58, 0), wrTo = new T.Vector3(0, 0, 0);
+        wuRight.position.copy(wrFrom);
+        root.add(wuRight);
+        parts.push({ obj: wuRight, fromP: wrFrom, toP: wrTo, t0: 0.46, t1: 0.68 });
+
+        // 4) 四根竖向穿销：中排双销锁五节苗与横串，外排双销锁横串与三节苗
+        [
+          { x: -0.105, z:  0.00, len: 0.484, toY:  0.242, t0: 0.72, t1: 0.86 },
+          { x:  0.105, z:  0.00, len: 0.484, toY:  0.242, t0: 0.76, t1: 0.90 },
+          { x:  0.000, z: -0.44, len: 0.444, toY: -0.020, t0: 0.80, t1: 0.94 },
+          { x:  0.000, z:  0.44, len: 0.444, toY: -0.020, t0: 0.84, t1: 0.96 }
+        ].forEach(function (cfg) {
+          var peg = pegMesh(T, m.joint, cfg.len, 0.050, 'y');
+          var from = new T.Vector3(cfg.x, 1.40, cfg.z), to = new T.Vector3(cfg.x, cfg.toY, cfg.z);
+          peg.position.copy(from);
           root.add(peg);
-          parts.push({ obj: peg, fromP: new T.Vector3(cfg[0], 1.3, 0), toP: new T.Vector3(cfg[0], 0.28, 0), t0: cfg[1], t1: cfg[2] });
+          parts.push({ obj: peg, fromP: from, toP: to, t0: cfg.t0, t1: cfg.t1 });
         });
         return parts;
       }
@@ -320,25 +470,42 @@
     /* ---------- 5 平苗叠压 ---------- */
     {
       name: '平苗叠压',
-      sub: '三节苗承面 · 五节苗托底 · 长销穿两层',
-      desc: '中央平直段：三节苗平苗在上、直接承桥面；五节苗平苗从下面托住它，隔一层节点木。长木销从上穿透两层平苗——两套系统在跨中就这样互相顶死。',
-      cam: [3.1, 1.7, 3.3],
+      sub: '五节苗托底 · 垫木居中 · 三节苗压顶穿销',
+      desc: '跨中平直段：下层五节苗先稳立托底，居中垫入横串节点木后再压上承托桥面的三节苗平苗，最后两根长销垂直穿锁三层——上部荷载愈重，叠压咬合愈紧。',
+      cam: [2.80, 1.75, 3.05],
       build: function (T, root) {
         var m = mats(T), parts = [];
-        var upper = boxMesh(T, m.san, 2.1, 0.32, 0.52);
-        upper.position.set(0, 0.18, 0);
-        root.add(upper);
-        var lower = boxMesh(T, m.wu, 2.1, 0.28, 0.46);
+        // 底层五节苗（静态）：y ∈ [-0.40, -0.12]
+        var lower = boxMesh(T, m.wu, 2.20, 0.28, 0.46);
+        lower.position.set(0, -0.26, 0);
         root.add(lower);
-        parts.push({ obj: lower, fromP: new T.Vector3(-2.3, -0.2, 0), toP: new T.Vector3(0, -0.2, 0), t0: 0.05, t1: 0.45 });
-        var pad = boxMesh(T, m.dark, 0.5, 0.07, 0.6);
+
+        // 1) 横串垫木落到五节苗顶面：y ∈ [-0.12, -0.02]
+        var pad = boxMesh(T, m.dark, 0.52, 0.10, 0.66);
+        var padFrom = new T.Vector3(0, 0.40, 0), padTo = new T.Vector3(0, -0.07, 0);
+        pad.position.copy(padFrom);
         root.add(pad);
-        parts.push({ obj: pad, fromP: new T.Vector3(0, 0.9, 0), toP: new T.Vector3(0, 0.01, 0), t0: 0.52, t1: 0.66 });
-        [[0, 0.7, 0.88], [0.55, 0.78, 0.96]].forEach(function (cfg) {
-          var peg = pegMesh(T, m.joint, 1.15, 0.06);
-          peg.position.set(cfg[0], 1.35, 0);
+        parts.push({ obj: pad, fromP: padFrom, toP: padTo, t0: 0.06, t1: 0.32 });
+
+        // 2) 上层三节苗平苗落压到垫木顶面：y ∈ [-0.02, +0.30]
+        var upper = boxMesh(T, m.san, 2.20, 0.32, 0.50);
+        [-0.14, 0.14].forEach(function (px) {
+          var hole = pegHoleRing(T, m.slot, 0.056, 'y');
+          hole.position.set(px, 0.161, 0);
+          upper.add(hole);
+        });
+        var uFrom = new T.Vector3(0, 0.72, 0), uTo = new T.Vector3(0, 0.14, 0);
+        upper.position.copy(uFrom);
+        root.add(upper);
+        parts.push({ obj: upper, fromP: uFrom, toP: uTo, t0: 0.38, t1: 0.68 });
+
+        // 3) 两根长木销（位于垫木宽幅 [-0.26, +0.26] 内），贯穿三层
+        [[-0.14, 0.74, 0.88], [0.14, 0.80, 0.96]].forEach(function (cfg) {
+          var peg = pegMesh(T, m.joint, 0.704, 0.054, 'y');
+          var from = new T.Vector3(cfg[0], 1.32, 0), to = new T.Vector3(cfg[0], -0.05, 0);
+          peg.position.copy(from);
           root.add(peg);
-          parts.push({ obj: peg, fromP: new T.Vector3(cfg[0], 1.35, 0), toP: new T.Vector3(cfg[0], 0, 0), t0: cfg[1], t1: cfg[2] });
+          parts.push({ obj: peg, fromP: from, toP: to, t0: cfg[1], t1: cfg[2] });
         });
         return parts;
       }
@@ -347,35 +514,43 @@
     /* ---------- 6 柱脚暗榫 ---------- */
     {
       name: '柱脚暗榫',
-      sub: '柱脚入梁 · 柱头留卯',
-      desc: '廊柱柱脚削出方榫，插进桥面梁凿开的卯口，侧面再打一根暗销；柱头留着卯口等上面的梁。84 根廊柱就这样把廊屋和拱架连成一体，荷载经柱脚交给拱。',
-      cam: [2.5, 1.6, 3.0],
+      sub: '柱肩坐实 · 方榫入梁 · 水平暗销',
+      desc: '廊柱柱脚削出方榫，柱肩严实坐落在桥面梁上，方榫深入凹陷卯口，侧面再沿梁宽水平打入暗销锁死；柱头另留卯口承托上方廊屋梁架。',
+      cam: [2.25, 1.45, 2.55],
       build: function (T, root) {
         var m = mats(T), parts = [];
-        var beam = boxMesh(T, m.san, 1.7, 0.28, 0.6);
-        beam.position.set(0, -0.3, 0);
+        // 桥面梁：顶面 y=-0.12，真实凹槽 0.18 × 0.22 × 0.18
+        var beam = recessedBlock(T, m.san, m.slot, 1.70, 0.34, 0.56, 0.18, 0.22, 0.18);
+        beam.position.set(0, -0.12, 0);
+        [-0.282, 0.282].forEach(function (zPos) {
+          var hole = pegHoleRing(T, m.slot, 0.050, 'z');
+          hole.position.set(0, -0.12, zPos);
+          beam.add(hole);
+        });
         root.add(beam);
-        root.add((function () {
-          var plate = mortisePlate(T, m.slot, m.rim, 0.24, 0.24);
-          plate.position.set(0, -0.145, 0);
-          return plate;
-        })());
+
+        // 1) 廊柱：柱肩底面 y=0 坐实梁顶 y=-0.12，方榫下探入卯口 [-0.32, -0.12]
         var col = new T.Group();
-        var shaft = boxMesh(T, m.rim, 0.24, 0.85, 0.24);
-        shaft.position.y = 0.335;
+        var shaft = boxMesh(T, m.rim, 0.26, 0.86, 0.26);
+        shaft.position.y = 0.43;
         col.add(shaft);
-        var tenon = boxMesh(T, m.rim, 0.15, 0.2, 0.15);
-        tenon.position.y = -0.14;
+        var tenon = boxMesh(T, m.san2, 0.15, 0.20, 0.15);
+        tenon.position.y = -0.10;
         col.add(tenon);
-        var cFrom = new T.Vector3(0, 1.5, 0), cTo = new T.Vector3(0, 0.28, 0);
+        var topSlot = mortisePlate(T, m.slot, m.rim, 0.14, 0.14);
+        topSlot.position.y = 0.86;
+        col.add(topSlot);
+        var cFrom = new T.Vector3(0, 1.05, 0), cTo = new T.Vector3(0, -0.12, 0);
         col.position.copy(cFrom);
         root.add(col);
-        parts.push({ obj: col, fromP: cFrom, toP: cTo, t0: 0.06, t1: 0.5 });
-        var peg = pegMesh(T, m.joint, 0.62, 0.055);
-        peg.rotation.z = Math.PI / 2;
-        peg.position.set(0, -0.14, 1.0);
+        parts.push({ obj: col, fromP: cFrom, toP: cTo, t0: 0.06, t1: 0.50 });
+
+        // 2) 水平暗销沿 Z 轴穿透桥面梁前后壁与柱脚方榫中心（y=-0.24）
+        var peg = pegMesh(T, m.joint, 0.566, 0.048, 'z');
+        var pFrom = new T.Vector3(0, -0.24, 1.05), pTo = new T.Vector3(0, -0.24, 0);
+        peg.position.copy(pFrom);
         root.add(peg);
-        parts.push({ obj: peg, fromP: new T.Vector3(0, -0.14, 1.0), toP: new T.Vector3(0, -0.14, 0), t0: 0.6, t1: 0.8 });
+        parts.push({ obj: peg, fromP: pFrom, toP: pTo, t0: 0.60, t1: 0.86 });
         return parts;
       }
     }
@@ -395,7 +570,7 @@
     manual: null,
     raf: 0,
     dom: null,
-    DUR: 4.6            // 每式装配总时长（秒）
+    DUR: 4.6
   };
 
   function ensureDom(THREE) {
@@ -408,7 +583,7 @@
     veil.className = 'jg-veil';
     veil.innerHTML =
       '<div class="jg-card">' +
-        '<div class="jg-head"><h2>榫卯节点图鉴</h2><span class="sub">JOINT ATLAS · 六式 · 示意几何</span>' +
+        '<div class="jg-head"><h2>榫卯节点图鉴</h2><span class="sub">JOINT ATLAS · 六式 · 物理装配示意</span>' +
         '<button class="x" data-jg="close" title="关闭">✕</button></div>' +
         '<div class="jg-tabs"></div>' +
         '<div class="jg-stage"><canvas></canvas><span class="jg-hint">拖动旋转 · 滚轮缩放</span>' +
@@ -463,7 +638,7 @@
     S.renderer.outputEncoding = THREE.sRGBEncoding;
     S.scene = new THREE.Scene();
     S.camera = new THREE.PerspectiveCamera(40, 1, 0.05, 60);
-    S.camera.position.set(2.6, 1.7, 3.2);
+    S.camera.position.set(2.45, 1.65, 2.75);
     S.controls = new THREE.OrbitControls(S.camera, S.dom.canvas);
     S.controls.enableDamping = true;
     S.controls.dampingFactor = 0.08;
@@ -486,7 +661,7 @@
       new THREE.MeshBasicMaterial({ color: 0x2a2118, transparent: true, opacity: 0.55 })
     );
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.72;
+    ground.position.y = -0.78;
     S.scene.add(ground);
 
     S.root = new THREE.Group();
@@ -511,19 +686,17 @@
     ensureDom(T);
     S.idx = (i + DEMOS.length) % DEMOS.length;
     var d = DEMOS[S.idx];
-    /* 清场重建 */
     while (S.root.children.length) S.root.remove(S.root.children[0]);
     S.parts = d.build(T, S.root);
     S.t0 = performance.now();
     S.manual = null;
-    S.dom.scrub.value = 1000;
+    S.dom.scrub.value = 0;
     S.camera.position.set(d.cam[0], d.cam[1], d.cam[2]);
     S.controls.target.set(0, 0.05, 0);
-    /* 方位角锁在初始视角 ±55°：梁都沿 x 摆，转到轴线上就看不出交叉了 */
     var az0 = Math.atan2(d.cam[2], d.cam[0]);
     S.controls.minAzimuthAngle = az0 - 0.95;
     S.controls.maxAzimuthAngle = az0 + 0.95;
-    S.controls.autoRotate = false;      // 装配过程中不转，播完再缓缓转
+    S.controls.autoRotate = false;
     Array.prototype.forEach.call(S.dom.tabs.children, function (b, k) {
       b.className = k === S.idx ? 'on' : '';
     });
@@ -544,12 +717,17 @@
     S.parts = d.build(window.THREE, S.root);
     S.t0 = performance.now();
     S.manual = null;
-    S.dom.scrub.value = 1000;
+    S.dom.scrub.value = 0;
     loop();
   }
 
   function applyParts(now, forceP) {
     var p = forceP !== undefined ? forceP : (S.manual !== null ? S.manual : Math.min(1, (now - S.t0) / (S.DUR * 1000)));
+    if (S.dom && S.manual === null && forceP === undefined) {
+      S.dom.scrub.value = Math.round(p * 1000);
+    } else if (S.dom && forceP !== undefined) {
+      S.dom.scrub.value = Math.round(forceP * 1000);
+    }
     for (var i = 0; i < S.parts.length; i++) {
       var pt = S.parts[i];
       var k = (p - pt.t0) / (pt.t1 - pt.t0);
@@ -590,9 +768,10 @@
     open: open,
     close: close,
     isOpen: function () { return S.open; },
-    /* 调试/测试用：立即把装配摆到 p（0..1）并渲染一帧 */
     _snap: function (p) {
-      applyParts(performance.now(), p === undefined ? 1 : p);
+      var val = p === undefined ? 1 : p;
+      S.manual = val;
+      applyParts(performance.now(), val);
       S.renderer.render(S.scene, S.camera);
     },
     _state: S,

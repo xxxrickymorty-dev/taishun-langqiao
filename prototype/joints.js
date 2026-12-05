@@ -41,22 +41,22 @@
   /* ============================================================ 常量 */
 
   var COORDS = {
-    bridgeHalfSpan: 14.2,
-    springingY: 0.9,
-    sanZ: 0.17,
-    wuZ: -0.17,
-    memberDiameter: 0.34,          // beam2D(a,b,z,h,w) 里 w=0.34 → 圆木直径
-    headTopY: 0.65,                // 牛头 block 是 2.0×1.3×6.8，局部顶面在 +0.65
+    bridgeHalfSpan: 14.5,
+    springingY: 1.10,
+    sanZ: -2.2,
+    wuZ: -2.85,
+    memberDiameter: 0.44,          // 五节苗直径 0.44；三节苗 0.58
+    headTopY: 0.85,                // 牛头 block 是 2.0×1.7×6.8，局部顶面在 +0.85
     headWidth: 2.0,
     headDepth: 6.8,
-    ribs: [-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4],   // 7 排
-    headSlotZ: [-2.4, 0, 2.4],                     // 默认 3 个卯口 = RIBS[0],RIBS[3],RIBS[6]
-    crossingX: 6.08,
-    crossingY: 5.30,
-    sanAngle: Math.atan2(5.1, 9.4),                // ≈ 28.46°，三节苗在交叉点处的倾角
-    wuAngle: Math.atan2(0.65, 4.7),                // ≈ 7.87°，五节苗在交叉点处的倾角
-    SAN: [[-14.2, 0.9], [-4.8, 6.0], [4.8, 6.0], [14.2, 0.9]],
-    WU: [[-14.2, 0.9], [-9.0, 4.9], [-4.3, 5.55], [4.3, 5.55], [9.0, 4.9], [14.2, 0.9]]
+    ribs: [-2.85, -2.2, -1.42, 0, 1.42, 2.2, 2.85],
+    headSlotZ: [-2.2, 0, 2.2],                     // 3 排主卯口
+    crossingX: 7.0,
+    crossingY: 4.86,
+    sanAngle: Math.atan2(5.90 - 1.10, 14.5 - 4.74),
+    wuAngle: Math.atan2(5.54 - 4.03, 9.48 - 4.74),
+    SAN: [[-14.5, 1.10], [-4.74, 5.90], [4.74, 5.90], [14.5, 1.10]],
+    WU: [[-14.5, 1.10], [-9.48, 4.03], [-4.74, 5.54], [4.74, 5.54], [9.48, 4.03], [14.5, 1.10]]
   };
 
   /* 默认「老木」暗色。要跟桥体同色就传 opts.material 覆盖。 */
@@ -397,8 +397,9 @@
     var nz = node.z !== undefined ? node.z
       : (node.system === 'wu' ? COORDS.wuZ : COORDS.sanZ);
     var members = node.members || [];
-    var R = opts.memberR === undefined ? COORDS.memberDiameter / 2 : opts.memberR;
-    var tenonSize = opts.tenonSize || { w: 0.16, h: 0.12, len: 0.42 };
+    var isSan = node.system === 'san';
+    var R = opts.memberR === undefined ? (isSan ? 0.29 : 0.22) : opts.memberR;
+    var tenonSize = opts.tenonSize || { w: R * 0.78, h: R * 0.62, len: 0.46 };
 
     var sleeveMaterial = opts.material || aged(THREE, PALETTE.collar, 0.88);
     var tenonMaterial = opts.tenonMaterial || opts.material || aged(THREE, PALETTE.tenon, 0.84);
@@ -420,9 +421,10 @@
 
     /* 1) 方套（卯座） */
     var ss = opts.sleeveSize || {};
-    var sLen = ss.len === undefined ? 0.26 : ss.len;
-    var sH = ss.h === undefined ? 0.44 : ss.h;
-    var sW = ss.w === undefined ? 0.44 : ss.w;
+    var defSleeve = isSan ? { len: 0.34, h: 0.66, w: 0.66 } : { len: 0.28, h: 0.52, w: 0.52 };
+    var sLen = ss.len === undefined ? defSleeve.len : ss.len;
+    var sH = ss.h === undefined ? defSleeve.h : ss.h;
+    var sW = ss.w === undefined ? defSleeve.w : ss.w;
     var sleeve = boxMesh(THREE, sleeveMaterial, sLen, sH, sW);
     sleeve.position.set(nx, ny, nz);
     sleeve.rotation.z = avgAng;
@@ -521,10 +523,10 @@
 
     var g = new THREE.Group();
 
-    /* 一根木 = 左段整断面 + 交叉段半断面 + 右段整断面；half = 'lower' | 'upper' */
-    function lapBar(angle, total, half) {
+    /* 一根木 = 左段整断面 + 交叉段半断面 + 右段整断面；half = 'lower' | 'upper'；错排 zOffset 防共面穿模 */
+    function lapBar(angle, total, half, zOffset) {
       var sub = new THREE.Group();
-      sub.position.set(x, y, z);
+      sub.position.set(x, y, z + zOffset);
       sub.rotation.z = angle;
       var side = (total - notch) / 2;
       var off = (total + notch) / 4;
@@ -541,25 +543,27 @@
       return sub;
     }
 
-    /* A = 三节苗，留下半；B = 五节苗，留上半 → 交叉处正好互填 */
-    g.add(lapBar(angA, LA, 'lower'));
-    g.add(lapBar(angB, LB, 'upper'));
+    /* A = 三节苗（后错位 -0.22），留下半；B = 五节苗（前错位 +0.22），留上半 → Z 向错排无穿模 */
+    g.add(lapBar(angA, LA, 'lower', -0.22));
+    g.add(lapBar(angB, LB, 'upper', 0.22));
 
-    /* 横串：沿 z 串住各排苗（对应 buildTies 里 5.0 长的那根） */
-    var tieLen = opts.tieLength === undefined ? 5.0 : opts.tieLength;
+    /* 横串：沿 z 串住各排苗（最小跨度包覆两错排木） */
+    var tieLen = Math.max(opts.tieLength === undefined ? 5.0 : opts.tieLength, 0.96);
     var tieDrop = opts.tieDrop === undefined ? -0.13 : opts.tieDrop;
     var tie = boxMesh(THREE, tieMaterial, 0.2, 0.2, tieLen);
     tie.position.set(x, y + tieDrop, z);
     addEdges(THREE, tie, 0.35);
     g.add(tie);
 
-    /* 木销：横穿半榫，把两块带缺口的木钉在一起 */
-    g.add(peg(THREE, x, y, z, {
-      axis: 'z',
-      r: opts.pegR === undefined ? 0.075 : opts.pegR,
-      len: H + 0.42,
-      material: pegMaterial
-    }));
+    /* 木销：分别穿锁前后两错排半榫与横串 */
+    [-0.22, 0.22].forEach(function (zo) {
+      g.add(peg(THREE, x, y, z + zo, {
+        axis: 'y',
+        r: opts.pegR === undefined ? 0.065 : opts.pegR,
+        len: H + 0.32,
+        material: pegMaterial
+      }));
+    });
 
     g.userData.joint = 'crossing';
     g.userData.schematic = true;
@@ -600,7 +604,7 @@
    */
   function headMortises(THREE, headMesh, opts) {
     opts = opts || {};
-    var rows = opts.rows || COORDS.headSlotZ;
+    var rows = opts.rows || opts.headSlotZ || COORDS.headSlotZ;
     var topY = opts.y === undefined ? COORDS.headTopY : opts.y;
     var size = opts.size || {};
     var w = size.w === undefined ? 1.5 : size.w;

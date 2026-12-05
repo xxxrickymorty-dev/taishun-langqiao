@@ -4,226 +4,68 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="data:,">
-<title>编梁 · 北涧桥 — 交互原型</title>
-<style>
-  :root{
-    --bg:#14110f;
-    --ink:#e9dfcd;
-    --ink-2:#b3a48d;
-    --ink-3:#7c7061;
-    --line:rgba(233,223,205,.16);
-    --accent:#d75b3c;
-    --wood:#c9b28e;
-    --wood-2:#a9704f;
-    --serif:"Source Han Serif SC","Noto Serif SC","Songti SC","SimSun",serif;
-    --sans:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
-  }
-  *{box-sizing:border-box;}
-  html,body{height:100%;}
-  body{
-    margin:0;background:var(--bg);color:var(--ink);
-    font-family:var(--sans);overflow:hidden;
-    -webkit-font-smoothing:antialiased;
-  }
-  #app{position:fixed;inset:0;}
-  #app canvas{touch-action:none;}
-  html,body{overscroll-behavior:none;}
-  #vig{position:fixed;inset:0;z-index:2;pointer-events:none;
-    background:radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 55%, rgba(10,7,5,.22) 100%);}
-  canvas{display:block;}
-
-  header{
-    position:fixed;top:0;left:0;right:0;
-    padding:max(22px, env(safe-area-inset-top)) max(30px, env(safe-area-inset-right)) 0 max(30px, env(safe-area-inset-left));
-    display:flex;align-items:flex-start;gap:16px;pointer-events:none;z-index:5;
-    background:linear-gradient(to bottom, rgba(10,14,14,.55), rgba(10,14,14,0));
-  }
-  .brand{font-family:var(--serif);font-size:18px;letter-spacing:.14em;}
-  .brand em{font-style:normal;color:var(--accent);}
-  .sub{font-size:10.5px;letter-spacing:.18em;color:var(--ink-3);margin-top:5px;}
-  .spacer{flex:1;}
-  .tool{
-    pointer-events:auto;font-family:var(--sans);font-size:11px;letter-spacing:.08em;
-    color:var(--ink-2);background:transparent;border:1px solid var(--line);
-    border-radius:2px;padding:7px 12px;cursor:pointer;transition:.18s;
-  }
-  .tool:hover{color:var(--ink);border-color:rgba(233,223,205,.4);}
-
-  #hud{
-    position:fixed;
-    left:max(30px, env(safe-area-inset-left));
-    bottom:max(30px, env(safe-area-inset-bottom));
-    z-index:5;width:340px;max-width:calc(100vw - 60px);
-    pointer-events:none;
-    background:rgba(12,16,15,.55);padding:14px 16px 15px;border-radius:3px;
-  }
-  #hud,#legend{transition:opacity .6s;}
-  body:not(.playing) #hud, body:not(.playing) #legend{opacity:0;pointer-events:none;}
-  .ticks{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:16px;}
-  .ticks i{display:block;flex:none;width:10px;height:2px;background:rgba(233,223,205,.18);transition:.4s;}
-  .ticks i.done{background:var(--accent);}
-  .ticks i.now{background:var(--ink);}
-  .stepnum{font-size:10px;letter-spacing:.22em;color:var(--accent);margin-bottom:7px;}
-  .stepname{font-family:var(--serif);font-size:23px;line-height:1.3;margin-bottom:7px;}
-  .hint{font-size:13px;line-height:1.8;color:#c4b6a0;max-width:330px;}
-
-  .know{
-    display:none;font-size:11.5px;line-height:1.7;color:#a89a86;
-    max-width:330px;margin-top:8px;padding-left:9px;border-left:1px solid var(--accent);
-  }
-  .know.show{display:block;}
-
-  #tip{
-    position:fixed;left:0;top:0;z-index:4;transform:translate(-50%,-115%);will-change:transform;
-    font-size:10.5px;letter-spacing:.12em;color:#f0e6d4;
-    background:rgba(20,17,15,.82);border:1px solid rgba(215,91,60,.55);
-    padding:5px 10px;border-radius:2px;pointer-events:none;white-space:nowrap;
-    opacity:0;transition:opacity .18s;
-  }
-  #tip.show{opacity:1;}
-  #autoBtn{position:fixed;left:50%;bottom:max(34px, env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:none;}
-  #autoBtn.show{display:block;}
-
-  #legend{
-    position:fixed;right:30px;top:78px;bottom:auto;z-index:5;font-size:11px;
-    color:var(--ink-3);line-height:2;text-align:right;pointer-events:none;
-    background:rgba(20,17,15,.55);padding:10px 12px;border-radius:2px;
-
-  }
-  #legend b{display:inline-block;width:9px;height:9px;border-radius:1px;margin-right:7px;vertical-align:0;}
-  #legend .note{display:block;margin-top:10px;font-size:9.5px;letter-spacing:.08em;color:#5e554a;}
-
-  #views{
-    position:fixed;
-    right:max(30px, env(safe-area-inset-right));
-    bottom:max(30px, env(safe-area-inset-bottom));
-    z-index:6;
-    display:none;align-items:center;gap:4px;flex-wrap:wrap;
-    background:rgba(20,17,15,.72);border:1px solid var(--line);
-    padding:8px 10px;border-radius:2px;
-  }
-  #views.show{display:flex;}
-  #views .vlabel{font-size:9px;letter-spacing:.16em;color:var(--ink-3);margin-right:5px;}
-  #views button{
-    font-family:var(--sans);font-size:10.5px;letter-spacing:.06em;
-    color:var(--ink-3);background:transparent;border:1px solid transparent;
-    padding:5px 8px;border-radius:1px;cursor:pointer;transition:.15s;
-  }
-  #views button:hover{color:var(--ink);}
-  #views button.on{color:var(--ink);border-color:rgba(215,91,60,.65);}
-  #views .vsep{width:1px;height:14px;background:var(--line);margin:0 3px;}
-
-  #toast{
-    position:fixed;left:50%;bottom:92px;z-index:9;
-    transform:translateX(-50%) translateY(8px);
-    background:rgba(20,17,15,.92);border:1px solid rgba(215,91,60,.5);
-    color:var(--ink);font-size:12px;letter-spacing:.04em;line-height:1.6;
-    padding:9px 15px;border-radius:2px;max-width:78vw;text-align:center;
-    opacity:0;pointer-events:none;transition:.3s;
-  }
-  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
-
-  #cta{
-    position:fixed;left:50%;bottom:max(34px, env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;
-    opacity:0;pointer-events:none;transition:.3s;
-  }
-  #cta.show{opacity:1;pointer-events:auto;}
-  #cta button{
-    font-family:var(--sans);font-size:13px;letter-spacing:.1em;color:var(--ink);
-    background:rgba(20,17,15,.7);border:1px solid rgba(233,223,205,.45);
-    padding:13px 26px;border-radius:2px;cursor:pointer;backdrop-filter:blur(6px);
-    transition:.18s;
-  }
-  #cta button:hover{background:var(--ink);color:var(--bg);border-color:var(--ink);}
-
-  .veil{
-    position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:flex-start;
-    background:rgba(12,10,8,.52);backdrop-filter:blur(4px);
-    transition:opacity .6s ease;padding:30px 30px 30px 8vw;
-  }
-  .veil.hide{opacity:0;pointer-events:none;}
-  #end{background:rgba(12,10,8,.42);}
-  .card{max-width:470px;width:100%;position:relative;isolation:isolate;}
-  .card::before{content:'';position:absolute;inset:-52px -90px -52px -74px;z-index:-1;background:radial-gradient(ellipse at 45% 44%, rgba(8,7,5,.78) 0%, rgba(8,7,5,.5) 52%, rgba(8,7,5,0) 78%);filter:blur(7px);}
-  .kicker{font-size:10px;letter-spacing:.26em;color:var(--accent);margin-bottom:20px;}
-  .card h1{font-family:var(--serif);font-size:42px;line-height:1.15;font-weight:600;margin:0 0 18px;letter-spacing:.02em;}
-  .card h1 small{display:block;font-size:15px;color:var(--ink-2);letter-spacing:.08em;margin-top:12px;font-weight:400;}
-  .card p{font-size:13px;line-height:1.9;color:var(--ink-2);margin:0 0 12px;}
-  .card .rule{height:1px;background:var(--line);margin:24px 0;}
-  .card button{
-    font-family:var(--sans);font-size:13px;letter-spacing:.12em;color:var(--bg);
-    background:var(--ink);border:1px solid var(--ink);border-radius:2px;
-    padding:14px 28px;cursor:pointer;margin-top:10px;transition:.18s;
-  }
-  .card button:hover{background:var(--accent);border-color:var(--accent);color:#fff;}
-  .card button.ghost{background:transparent;color:var(--ink-2);border-color:var(--line);margin-left:10px;}
-  .card button.ghost:hover{background:transparent;color:var(--ink);border-color:rgba(233,223,205,.5);}
-
-  #quizQ{font-family:var(--serif);font-size:23px;line-height:1.5;font-weight:600;margin:0 0 18px;}
-  #quizOpts button{
-    display:block;width:100%;text-align:left;margin:7px 0;padding:12px 14px;
-    font-family:var(--sans);font-size:13px;line-height:1.6;color:var(--ink);
-    background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:2px;
-    cursor:pointer;transition:.15s;
-  }
-  #quizOpts button:hover{border-color:var(--ink);}
-  #quizOpts button.ok{border-color:#3e7f5a;color:#a8d8b8;}
-  #quizOpts button.no{border-color:var(--accent);color:#e59a86;}
-  #quizFb{min-height:22px;font-size:12.5px;color:var(--ink-2);line-height:1.8;margin:10px 0 4px;}
-  .quizcard .kicker{margin-bottom:14px;}
-  .meta{display:flex;gap:30px;margin:6px 0 3px;}
-  .meta div{font-size:10.5px;letter-spacing:.1em;color:var(--ink-3);}
-  .meta b{display:block;font-family:var(--serif);font-size:29px;color:var(--ink);font-weight:500;letter-spacing:.02em;margin-bottom:3px;}
-  .meta b span{font-size:12px;color:var(--ink-2);font-family:var(--sans);margin-left:2px;}
-
-  #err{
-    position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
-    background:var(--bg);color:var(--ink-2);font-size:13px;text-align:center;line-height:1.8;
-  }
-
-  @media (max-width:760px){
-    header{padding-top:max(14px, env(safe-area-inset-top));gap:8px;}
-    .brand{font-size:14px;white-space:nowrap;}
-    .sub{display:none;}
-    .tool{padding:8px 7px;font-size:10.5px;letter-spacing:.03em;white-space:nowrap;}
-    #hud{left:max(14px, env(safe-area-inset-left));bottom:max(16px, env(safe-area-inset-bottom));
-         width:calc(100vw - max(28px, env(safe-area-inset-left) + env(safe-area-inset-right)));
-         padding:12px 14px 13px;}
-    .stepname{font-size:19px;}
-    .hint{font-size:12px;max-width:calc(100vw - 48px);}
-    .know{max-width:calc(100vw - 58px);}
-    #legend{right:14px;left:auto;bottom:auto;top:calc(max(14px, env(safe-area-inset-top)) + 44px);font-size:10px;padding:8px 10px;}
-    #legend .note{display:none;}
-    .card h1{font-size:30px;}
-    .veil{justify-content:center;padding:20px;backdrop-filter:none;}  /* 手机上 backdrop-filter 很贵 */
-    #views{left:10px;right:10px;top:auto;bottom:calc(max(16px, env(safe-area-inset-bottom)) + 168px);
-           justify-content:center;padding:9px 8px;}
-    #views button{padding:9px 12px;}
-    #views .vlabel{display:none;}
-    /* 手机上底部被 HUD 占满，自动入卯挪到屏幕中部（与 CTA 同槽：CTA 在动作步出现，自动入卯在拖拽步出现，互斥） */
-    #autoBtn{top:50%;bottom:auto;transform:translate(-50%,-50%);padding:12px 20px;font-size:12.5px;}
-    #cta button{padding:15px 24px;}
-    #toast{top:calc(max(14px, env(safe-area-inset-top)) + 112px);bottom:auto;max-width:92vw;}
-  }
-</style>
+<title>编梁 · 北涧桥 — 亲手营造交互工坊</title>
+<link rel="stylesheet" href="workshop.css">
 </head>
 <body>
 <div id="app"></div>
 <div id="vig"></div>
+<div class="ws-grain" aria-hidden="true"></div>
+<div id="snap-flash" aria-hidden="true">入卯锁定</div>
 
 <header>
-  <div>
-    <div class="brand">编梁 <em>·</em> 北涧桥</div>
-    <div class="sub">交互原型 / 编木拱</div>
+  <div class="ws-brand-wrap">
+    <span class="ws-seal">编</span>
+    <div>
+      <div class="brand">编梁 <em>·</em> 北涧桥</div>
+      <div class="sub">TIMBER ARCH ATELIER · PC / 移动端自适应</div>
+    </div>
   </div>
   <div class="spacer"></div>
+  <div class="head-group hide-mobile" role="group" aria-label="天色氛围">
+    <button type="button" class="on" data-mood="dusk">暮霭</button>
+    <button type="button" data-mood="dawn">晨雾</button>
+    <button type="button" data-mood="night">夜灯</button>
+  </div>
+  <div class="head-group hide-mobile" role="group" aria-label="机位视角">
+    <button type="button" class="on" data-cam="home">全景</button>
+    <button type="button" data-cam="belly">拱腹</button>
+    <button type="button" data-cam="side">侧视</button>
+    <button type="button" data-cam="orbit">环绕</button>
+  </div>
+  <a class="tool hide-mobile" href="../showcase/index.html" style="text-decoration:none;border-color:rgba(226,177,110,.45);color:#e2b16e;">3D大展 ↗</a>
+  <a class="tool hide-mobile" href="../index.html" style="text-decoration:none;">案例志</a>
   <button class="tool" id="galleryBtn">节点图鉴</button>
   <button class="tool" id="jointBtn">节点 · 开</button>
   <button class="tool" id="voiceBtn">语音 · 关</button>
   <button class="tool" id="soundBtn">声音 · 开</button>
 </header>
 
-<div id="hud">
+<div id="hud" class="corner-box">
+  <div class="hud-bp-wrap">
+    <div class="hud-bp-head">
+      <span>ELEVATION BLUEPRINT · 实时建造进度</span>
+      <span>29.00 m</span>
+    </div>
+    <svg id="hud-blueprint" viewBox="0 0 320 62" aria-hidden="true">
+      <line x1="12" y1="54" x2="308" y2="54" stroke="rgba(226,177,110,0.22)" stroke-dasharray="3 3"/>
+      <rect class="bp-part bp-idle" data-bp="head-l" x="18" y="42" width="12" height="10" stroke-width="1.4"/>
+      <rect class="bp-part bp-idle" data-bp="head-r" x="290" y="42" width="12" height="10" stroke-width="1.4"/>
+      <!-- 三节苗 -->
+      <line class="bp-part bp-idle" data-bp="san-0" x1="28" y1="45" x2="112" y2="17" stroke-width="3" stroke-linecap="round"/>
+      <line class="bp-part bp-idle" data-bp="san-1" x1="112" y1="17" x2="208" y2="17" stroke-width="3" stroke-linecap="round"/>
+      <line class="bp-part bp-idle" data-bp="san-2" x1="208" y1="17" x2="292" y2="45" stroke-width="3" stroke-linecap="round"/>
+      <!-- 五节苗 -->
+      <line class="bp-part bp-idle is-wu" data-bp="wu-0" x1="28" y1="45" x2="72" y2="28" stroke-width="2.4" stroke-linecap="round"/>
+      <line class="bp-part bp-idle is-wu" data-bp="wu-1" x1="72" y1="28" x2="112" y2="21" stroke-width="2.4" stroke-linecap="round"/>
+      <line class="bp-part bp-idle is-wu" data-bp="wu-2" x1="112" y1="21" x2="208" y2="21" stroke-width="2.4" stroke-linecap="round"/>
+      <line class="bp-part bp-idle is-wu" data-bp="wu-3" x1="208" y1="21" x2="248" y2="28" stroke-width="2.4" stroke-linecap="round"/>
+      <line class="bp-part bp-idle is-wu" data-bp="wu-4" x1="248" y1="28" x2="292" y2="45" stroke-width="2.4" stroke-linecap="round"/>
+      <!-- 剪刀苗 & 廊屋轮廓 -->
+      <path class="bp-part bp-idle" data-bp="braces" d="M72,28 L112,17 M248,28 L208,17" fill="none" stroke-width="1.8"/>
+      <path class="bp-part bp-idle" data-bp="gallery" d="M18,12 L134,9 L142,3 L178,3 L186,9 L302,12" fill="none" stroke-width="2.2"/>
+    </svg>
+  </div>
   <div class="ticks" id="ticks"></div>
   <div class="stepnum" id="stepNum">01 / 13</div>
   <div class="stepname" id="stepName">立牛头</div>
@@ -231,11 +73,33 @@
   <div class="know" id="know"></div>
 </div>
 
-<div id="legend">
-  <div><b style="background:#c9b28e"></b>三节苗 · 第一系统</div>
-  <div><b style="background:#a9704f"></b>五节苗 · 第二系统</div>
-  <div><b style="background:#5b5146"></b>牛头 / 横向主梁</div>
+<div id="legend" class="corner-box">
+  <div class="leg-row"><span><b style="background:#c9b28e"></b>三节苗</span><span>第一系统 · 3排</span></div>
+  <div class="leg-row"><span><b style="background:#a9704f"></b>五节苗</span><span>第二系统 · 5排</span></div>
+  <div class="leg-row"><span><b style="background:#5b5146"></b>牛头横梁</span><span>两岸落岸</span></div>
   <div class="note">几何与力流为示意 · 非测绘比例</div>
+</div>
+
+<div id="telemetry" class="corner-box" aria-live="polite">
+  <div class="tel-head">
+    <span class="tel-kicker">结构力学遥测</span>
+    <span class="tel-badge" id="telBadge">待锁机构 · 依赖支架</span>
+  </div>
+  <svg class="tel-gauge-svg" viewBox="0 0 180 34" aria-hidden="true">
+    <path d="M16,30 Q90,2 164,30" fill="none" stroke="rgba(244,234,219,0.12)" stroke-width="4" stroke-linecap="round"/>
+    <path id="telArcPath" d="M16,30 Q90,2 164,30" fill="none" stroke="#e2b16e" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+  <div class="tel-bars">
+    <div class="tel-row">
+      <div class="tel-row-lbl"><span>三节苗受压比</span><b id="telSanVal">0%</b></div>
+      <div class="tel-track"><div class="tel-fill" id="telSanBar"></div></div>
+    </div>
+    <div class="tel-row">
+      <div class="tel-row-lbl"><span>五节苗受压比</span><b id="telWuVal">0%</b></div>
+      <div class="tel-track"><div class="tel-fill wu" id="telWuBar"></div></div>
+    </div>
+  </div>
+  <div class="tel-foot" id="telFoot">三铰拱轴力示意 · 非有限元计算</div>
 </div>
 
 <div id="views">
@@ -247,58 +111,94 @@
   <button id="sideBtn">侧视</button>
   <span class="vsep"></span>
   <button id="forceBtn" aria-pressed="false">力流</button>
-  <button id="breakBtn">抽一根</button>
+  <span class="vsep vsep-cf"></span>
+  <span class="vbreak"></span>
+  <span class="vlabel">反事实</span>
+  <button data-cf="wu" id="breakBtn" aria-pressed="false">少五节苗</button>
+  <button data-cf="braces" id="swayBtn" aria-pressed="false">抽剪刀苗</button>
+  <button data-cf="nails" id="nailBtn" aria-pressed="false">换铁钉</button>
 </div>
 
 <div id="toast"></div>
 
 <div id="tip">拖动 · 放进红框</div>
-<button id="autoBtn" class="tool">自动入卯</button>
+<button id="autoBtn" class="tool">自动入卯 <kbd>Enter</kbd></button>
 <div id="cta"><button id="ctaBtn"></button></div>
 
 <div class="veil" id="intro">
-  <div class="card">
-    <div class="kicker">编木拱 · 交互原型 01</div>
-    <h1>短木头，<br>怎么跨过 29 米。<small>北涧桥 · 泰顺泗溪 · 净跨 29 米</small></h1>
-    <p>拖动木料，把三节苗和五节苗编到一起。不用一颗钉子。拖不动就按回车。</p>
-    <p>一共 8 根苗、2 个牛头。拆支架、压桥面、起廊屋，看它能不能自己站住。</p>
+  <div class="card corner-box">
+    <div class="intro-head-row">
+      <div>
+        <div class="kicker">TIMBER ARCH ATELIER · 交互营造工坊</div>
+        <h1>短木头，<br>怎么跨过 29 米。<small>泰顺泗溪 · 北涧桥 · 双排 3+5 编木拱</small></h1>
+      </div>
+      <span class="intro-seal-v" aria-hidden="true">营造工坊</span>
+    </div>
+    <svg class="intro-arch-svg" viewBox="0 0 360 52" aria-hidden="true">
+      <line x1="8" y1="46" x2="352" y2="46" stroke="rgba(226,177,110,0.22)" stroke-dasharray="3 3"/>
+      <polyline class="anim-arc" points="20,45 125,8 235,8 340,45" fill="none" stroke="#e2b16e" stroke-width="2.2"/>
+      <polyline class="anim-arc" points="20,45 80,22 132,12 228,12 280,22 340,45" fill="none" stroke="#d75b3c" stroke-width="1.8"/>
+    </svg>
+    <p>亲手拖入两座牛头与 8 根拱苗，不用一颗钉子。靠近红框即亮金磁吸锁定；也能按回车或点「自动入卯」。</p>
     <div class="rule"></div>
     <div class="meta">
-      <div><b>51.87<span>m</span></b>全长</div>
-      <div><b>29<span>m</span></b>净跨</div>
-      <div><b>0<span>颗</span></b>铁钉</div>
+      <div><b>51.87<span>m</span></b>实测全长</div>
+      <div><b>29<span>m</span></b>主拱净跨</div>
+      <div><b>0<span>颗</span></b>金属铁钉</div>
     </div>
-    <button id="startBtn">开始编拱</button>
-    <button id="startDetailBtn" class="ghost">匠作模式 · 一根一根来</button>
+    <div class="mode-cards">
+      <button id="startBtn" class="mode-btn" type="button">
+        <b>14步速览 · 核心编拱</b>
+        <span>立牛头、编双系、拆架合龙、起廊屋，约 2 分钟完成。</span>
+        <em>QUICK MODE →</em>
+      </button>
+      <button id="startDetailBtn" class="mode-btn detail" type="button">
+        <b>23步匠作 · 逐件入卯</b>
+        <span>含横串、将军柱、四柱九檩逐次上架与 7 处近景榫卯特写。</span>
+        <em>MASTER MODE →</em>
+      </button>
+    </div>
   </div>
 </div>
 
 <div class="veil hide" id="end">
-  <div class="card">
-    <div class="kicker">合龙</div>
-    <h1>它自己站住了。<small>8 根短木跨过 29 米，最后压上廊屋。</small></h1>
-    <p>三节苗管跨度，五节苗把它别住，剪刀苗管前后。桥面压上去，节点只会更紧。</p>
+  <div class="card corner-box">
+    <div class="kicker">合龙竣工 · CLOSURE ACHIEVED</div>
+    <h1>它自己站住了。<small>8 根短木跨过 29 米，廊屋压顶愈紧。</small></h1>
+    <p>三节苗管跨度，五节苗把它别住，剪刀苗管前后。桥面压上去，节点只会越咬越死。</p>
     <p>这就是「顶、别、撑、压」——无钉、无铆、无桥墩。</p>
     <div class="rule"></div>
     <div class="meta">
-      <div><b>3<span>+5</span></b>根苗</div>
+      <div><b>3<span>+5</span></b>排苗</div>
       <div><b>2<span>套</span></b>系统</div>
       <div><b>0<span>颗</span></b>钉</div>
     </div>
-    <button id="exploreBtn">看结构</button>
-    <button id="againBtn" class="ghost">再编一次</button>
-    <button id="quizBtn" class="ghost">小测验</button>
+    <button id="certBtn" class="act-btn">生成造桥记</button>
+    <button id="exploreBtn" class="ghost">自由看结构</button>
+    <button id="quizBtn" class="ghost">知识小测</button>
     <button id="endGalleryBtn" class="ghost">节点图鉴</button>
+    <button id="againBtn" class="ghost">再编一次</button>
+  </div>
+</div>
+
+<div class="veil hide" id="certModal">
+  <div class="card cert-card corner-box">
+    <div class="kicker">竣工铭牌 · 造桥记</div>
+    <div class="cert-canvas-wrap">
+      <canvas id="certCanvas" width="960" height="600"></canvas>
+    </div>
+    <button id="certDownload" class="act-btn">下载造桥记 PNG</button>
+    <button id="certClose" class="ghost">返回</button>
   </div>
 </div>
 
 <div class="veil hide" id="quiz">
-  <div class="card quizcard">
+  <div class="card quizcard corner-box">
     <div class="kicker" id="quizKicker">知识小测 · 1 / 3</div>
     <h1 id="quizQ"></h1>
     <div id="quizOpts"></div>
     <p id="quizFb"></p>
-    <button id="quizNext">下一题</button>
+    <button id="quizNext" class="act-btn">下一题</button>
     <button id="quizClose" class="ghost">回到桥</button>
   </div>
 </div>
@@ -318,6 +218,7 @@
 <script src="precision-materials.js"></script>
 <script src="copy-detail.js"></script>
 <script src="joint-gallery.js"></script>
+<script src="workshop-fx.js"></script>
 <script>
 (function(){
   'use strict';
@@ -436,6 +337,7 @@
   scene.add(hemi);
 
   const key = new T.DirectionalLight(0xffd6a8, 2.2);
+  let shadowLight = key;
   key.position.set(16, 24, 18);
   key.castShadow = true;
   key.shadow.mapSize.set(COARSE ? 1024 : 2048, COARSE ? 1024 : 2048);
@@ -548,6 +450,7 @@
     scene.remove(key);
     if(env.sun){
       const sun = env.sun;
+      shadowLight = sun;
       sun.castShadow = true;
       sun.shadow.mapSize.set(COARSE ? 1024 : 2048, COARSE ? 1024 : 2048);
       sun.shadow.camera.left = -40;
@@ -562,12 +465,15 @@
     scene.background = new T.Color(0xb9d2d2);
     // 廊屋内的暖色反弹光：屋面挡掉直射后，里面只剩天光会太黑；
     // 三盏不投影的点光沿走道布，也顺带给檐口开口一点暖意
+    const hallLights = [];
     [[0, 8.0, 0, 5.5, 30], [-15, 7.4, 0, 3.2, 22], [15, 7.4, 0, 3.2, 22]].forEach(function(cfg){
       const hall = new T.PointLight(0xffd9a8, cfg[3], cfg[4], 2);
       hall.position.set(cfg[0], cfg[1], cfg[2]);
       scene.add(hall);
+      hallLights.push(hall);
     });
   }
+  const hallLightsRef = (typeof hallLights !== 'undefined') ? hallLights : [];
 
   /* ---------------------------------------------------------- 材质 */
   function mat(hex, o){
@@ -815,6 +721,8 @@
       jb.style.display = state.mode === 'detail' ? '' : 'none';
       jb.textContent = state.jointFocus ? '节点 · 开' : '节点 · 关';
     }
+    const qb = document.getElementById('quizBtn');
+    if(qb) qb.textContent = (state.mode === 'detail') ? '知识小测 · 5题' : '知识小测 · 3题';
     renderTicks();
   }
 
@@ -824,9 +732,21 @@
   const braces = [];
   let loadBlock = null;
   let gallery = null, galleryMats = null, galleryGroups = null, galleryRoof = null, galleryDetailParts = {};
+  const placedSegs = {};
   let detailedNodes = {};
   let forceGroup = null;
   let audio = null;
+  const DETAIL_FOCUS_STEPS = {0:true, 3:true, 6:true, 7:true};
+  let stepAdvanceTimer = null, stepAdvanceFn = null;
+  function scheduleNextStep(delay, fn){
+    clearTimeout(stepAdvanceTimer);
+    stepAdvanceFn = fn;
+    stepAdvanceTimer = setTimeout(function(){
+      stepAdvanceTimer = null;
+      stepAdvanceFn = null;
+      fn();
+    }, delay);
+  }
 
   /* ---------------------------------------------------------- 工具 */
   const clock = new T.Clock();
@@ -989,6 +909,23 @@
     ghost.quaternion.copy(targetQuat);
     bridge.add(ghost);
 
+    // 隐形拾取容差代理盒（解决移动端与细圆木难点击、误触转镜头问题）
+    let proxyGeo;
+    if(s.system){
+      const sec = s.system === 'san' ? SEC_SAN : SEC_WU;
+      const len = (mesh.geometry && mesh.geometry.parameters && mesh.geometry.parameters.height) || 4;
+      const pad = COARSE ? 1.5 : 0.85;
+      proxyGeo = new T.BoxGeometry(sec.w + pad, len + 0.6, sec.w + pad);
+    }else{
+      const t = s.blockTarget;
+      const pad = COARSE ? 1.4 : 0.7;
+      proxyGeo = new T.BoxGeometry(t.sx + pad, t.sy + pad, t.sz + pad);
+    }
+    const hitProxy = new T.Mesh(proxyGeo, new T.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false}));
+    hitProxy.userData.isProxy = true;
+    mesh.add(hitProxy);
+    mesh.userData.hitProxy = hitProxy;
+
     const active = {
       mesh:mesh, ghost:ghost, targetPos:targetPos, targetQuat:targetQuat,
       targetZ:targetZ, stagingZ:stagingZ, staging:staging, near:false, dragging:false,
@@ -1006,6 +943,7 @@
   const raycaster = new T.Raycaster();
   const pointer = new T.Vector2();
   const hitPoint = new T.Vector3();
+  const grabPlane = new T.Plane(new T.Vector3(0,0,1), 0);
 
   function setPointer(e){
     pointer.x = ((e.clientX - canvasRect.left) / canvasRect.width) * 2 - 1;
@@ -1017,7 +955,7 @@
     if(cameraFocus){ cancelJointFocus(); }
     if(!state.started || state.busy || !state.active || state.active.dragging) return;
     setPointer(e);
-    const hits = raycaster.intersectObject(state.active.mesh, false);
+    const hits = raycaster.intersectObject(state.active.mesh, true);
     if(!hits.length) return;
     e.stopPropagation();
     if(e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -1029,10 +967,17 @@
     a.dragging = true;
     state.dragging = true;
 
-    // 抓取点落到构件所在平面
-    raycaster.ray.intersectPlane(a.plane, hitPoint);
-    a.offset.set(0, 0, 0);
-    a.mesh.position.set(hitPoint.x, hitPoint.y, a.targetZ);
+    // 记录起手偏移（按构件当前所在平面求交，避免点击端部时瞬间跳变）
+    grabPlane.set(new T.Vector3(0,0,1), -a.mesh.position.z);
+    if(raycaster.ray.intersectPlane(grabPlane, hitPoint)){
+      a.offset.set(a.mesh.position.x - hitPoint.x, a.mesh.position.y - hitPoint.y, 0);
+      if(a.offset.length() > 2.2) a.offset.setLength(2.2);
+    }else{
+      a.offset.set(0, 0, 0);
+    }
+    if(raycaster.ray.intersectPlane(a.plane, hitPoint)){
+      a.mesh.position.set(hitPoint.x + a.offset.x, hitPoint.y + a.offset.y, a.targetZ);
+    }
     a.mesh.material.emissiveIntensity = 1.1;
     a.mesh.castShadow = false;
     knock(120, .1, .12);
@@ -1043,13 +988,19 @@
     if(!a || !a.dragging) return;
     setPointer(e);
     if(!raycaster.ray.intersectPlane(a.plane, hitPoint)) return;
-    a.mesh.position.set(hitPoint.x, hitPoint.y, a.targetZ);
-
-    const dx = a.mesh.position.x - a.targetPos.x;
-    const dy = a.mesh.position.y - a.targetPos.y;
-    a.near = Math.hypot(dx, dy) < 1.5;
+    const nx = hitPoint.x + a.offset.x, ny = hitPoint.y + a.offset.y;
+    const dx = nx - a.targetPos.x;
+    const dy = ny - a.targetPos.y;
+    const snapR = COARSE ? 2.35 : 1.85;
+    a.near = Math.hypot(dx, dy) < snapR;
+    if(a.near){
+      a.mesh.position.set(nx + (a.targetPos.x - nx) * .30, ny + (a.targetPos.y - ny) * .30, a.targetZ);
+    }else{
+      a.mesh.position.set(nx, ny, a.targetZ);
+    }
     a.ghost.material.opacity = a.near ? .95 : .4;
-    a.ghost.material.color.setHex(a.near ? 0xff8a63 : ACC);
+    a.ghost.material.color.setHex(a.near ? 0xe6b462 : ACC);
+    if(a.mesh.userData.outline) a.mesh.userData.outline.material.color.setHex(a.near ? 0xe6b462 : 0xff8a63);
   });
 
   window.addEventListener('pointerup', function(){
@@ -1065,6 +1016,7 @@
     }else{
       a.mesh.material.emissiveIntensity = .55;
       a.mesh.castShadow = true;
+      if(a.mesh.userData.outline) a.mesh.userData.outline.material.color.setHex(0xff8a63);
       updateShadows();
       tweenVec(a.mesh, a.staging, .35, easeOut);
     }
@@ -1081,6 +1033,11 @@
       a.mesh.remove(a.mesh.userData.outline);
       a.mesh.userData.outline = null;
     }
+    if(a.mesh.userData.hitProxy){
+      a.mesh.remove(a.mesh.userData.hitProxy);
+      if(a.mesh.userData.hitProxy.geometry) a.mesh.userData.hitProxy.geometry.dispose();
+      a.mesh.userData.hitProxy = null;
+    }
     // tween 回调由 RAF 驱动；后台/失焦标签 RAF 会被节流，
     // 用 setTimeout 兜底保证 finishPlacement 恰好执行一次，流程不卡死
     let settled = false;
@@ -1093,6 +1050,27 @@
     }
     tweenVec(a.mesh, a.targetPos, .16, easeOut, settle);
     setTimeout(settle, 420);
+  }
+
+  function addNodeDetails(system, seg){
+    if(!window.BridgeJoints || !system) return;
+    placedSegs[system + ':' + seg] = true;
+    const list = window.BridgeJoints.nodeList(system);
+    const rows = [ROWS[system][0], 0, ROWS[system][ROWS[system].length - 1]];
+    for(let i = 0; i < list.length; i++){
+      const key = system + ':' + i;
+      if(detailedNodes[key]) continue;
+      if(!placedSegs[system + ':' + i] || !placedSegs[system + ':' + (i + 1)]) continue;
+      detailedNodes[key] = true;
+      rows.forEach(function(rz){
+        const n = list[i];
+        const g = window.BridgeJoints.node(T, {x:n.x, y:n.y, z:rz, system:system, members:n.members}, {});
+        if(g){
+          g.traverse(function(o){ if(o.isMesh) o.userData.system = system; });
+          bridge.add(g);
+        }
+      });
+    }
   }
 
   function finishPlacement(a){
@@ -1135,47 +1113,45 @@
 
     if(!mesh.userData.block && window.BridgeJoints && state.mode === 'detail'){
       try{
-        const a = mesh.userData.a, b = mesh.userData.b, z = mesh.userData.z;
-        const p = (a[1] >= b[1]) ? a : b;
-        const key = p[0].toFixed(2) + ',' + p[1].toFixed(2) + ',' + z.toFixed(2);
-        if(!detailedNodes[key]){
-          detailedNodes[key] = true;
-          const nodeGroup = window.BridgeJoints.node(T, {x:p[0], y:p[1], z:z, members:[{a:a, b:b, system:mesh.userData.system}], system:mesh.userData.system}, {});
-          if(nodeGroup){
-            nodeGroup.traverse(function(o){ o.userData.system = mesh.userData.system; });
-            bridge.add(nodeGroup);
-          }
-        }
+        addNodeDetails(mesh.userData.system, mesh.userData.seg);
       }catch(e){}
     }
     }catch(e){ console.error('placement failed', e); }
 
     state.active = null;
     updateShadows();
+    if(window.WorkshopFX){
+      const curS = currentStep();
+      window.WorkshopFX.onSnap(a.targetPos, '入卯锁定 · ' + (curS ? curS.label : '构件就位'));
+    }
 
-    if(state.mode === 'detail' && state.jointFocus){
+    const doFocus = (state.mode === 'detail' && state.jointFocus && DETAIL_FOCUS_STEPS[state.step]);
+    if(doFocus){
       try{
-        let point = null, note = null;
+        let point = null, note = null, customOff = null;
         const idx = state.step;
         if(COPY && COPY.steps && COPY.steps[idx] && COPY.steps[idx].joint) note = '节点 · ' + COPY.steps[idx].joint;
         if(mesh.userData.block){
-          point = new T.Vector3(mesh.position.x, mesh.position.y, mesh.position.z);
+          point = new T.Vector3(mesh.position.x, mesh.position.y + 0.85, 2.2);
+          customOff = new T.Vector3(mesh.position.x < 0 ? 2.1 : -2.1, 1.55, 3.4);
         }else{
-          const a = mesh.userData.a, b = mesh.userData.b, z = mesh.userData.z;
+          const a = mesh.userData.a, b = mesh.userData.b;
           const p = (a[1] >= b[1]) ? a : b;
-          point = new T.Vector3(p[0], p[1], z);
+          const sys = mesh.userData.system;
+          const frontZ = ROWS[sys][ROWS[sys].length - 1];
+          point = new T.Vector3(p[0], p[1], frontZ);
         }
-        if(point) focusJoint(point, note);
+        if(point) focusJoint(point, note, customOff);
       }catch(e){
         cameraFocus = false;
         controls.enabled = true;
       }
     }
 
-    setTimeout(function(){
+    scheduleNextStep(state.mode === 'detail' ? (doFocus ? 4600 : 1150) : 480, function(){
       state.step++;
       beginStep();
-    }, state.mode === 'detail' ? (state.jointFocus ? 4700 : 2400) : 480);
+    });
   }
 
   function addHeadDetails(head){
@@ -1187,13 +1163,13 @@
       }catch(e){}
     }
     const slotMat = mat(0x150f0a, {roughness:.92});
-    [-2.3, 0, 2.3].forEach(function(z){
+    [-2.2, 0, 2.2].forEach(function(z){
       const slot = new T.Mesh(new T.BoxGeometry(1.5, .05, .34), slotMat);
-      slot.position.set(0, .665, z);
+      slot.position.set(0, .855, z);
       head.add(slot);
       const peg = new T.Mesh(new T.CylinderGeometry(.075, .075, .5, 8), MAT_JOINT);
       peg.rotation.z = Math.PI/2;
-      peg.position.set(.34, .7, z);
+      peg.position.set(.34, .895, z);
       head.add(peg);
     });
   }
@@ -1307,14 +1283,14 @@
       setTimeout(function(){
         const idx = state.step;
         const note = (COPY && COPY.steps && COPY.steps[idx] && COPY.steps[idx].joint) ? '节点 · ' + COPY.steps[idx].joint : null;
-        focusJoint(new T.Vector3(8.4, 4.9, 0), note);
+        focusJoint(new T.Vector3(8.4, 4.9, 1.6), note, new T.Vector3(1.1, 1.5, 4.4));
       }, 650);
     }
-    setTimeout(function(){
+    scheduleNextStep(withFocus ? 4600 : 900, function(){
       state.busy = false;
       state.step++;
       beginStep();
-    }, withFocus ? 4700 : 900);
+    });
   }
 
   function dustBurst(){
@@ -1346,6 +1322,7 @@
     });
     // 桥体微沉
     setTimeout(function(){
+      if(window.WorkshopFX) window.WorkshopFX.onSnap(new T.Vector3(0, 5.8, 0), '拆架合龙 · 自重站稳');
       tweenVec(bridge, {x:0, y:-0.07, z:0}, .28, easeOut, function(){
         tweenVec(bridge, {x:0, y:0.015, z:0}, .22, easeOut, function(){
           tweenVec(bridge, {x:0, y:0, z:0}, .18, easeInOut);
@@ -1801,10 +1778,14 @@
       setTimeout(function(){
         const idx = state.step;
         const note = (COPY && COPY.steps && COPY.steps[idx] && COPY.steps[idx].joint) ? '节点 · ' + COPY.steps[idx].joint : null;
-        focusJoint(new T.Vector3(7, 4.9, 0), note);
+        focusJoint(new T.Vector3(7.0, 4.86, 2.2), note, new T.Vector3(1.0, 1.35, 3.8));
       }, 650);
     }
-    setTimeout(function(){ state.busy = false; state.step++; beginStep(); }, withFocus ? 2400 : 900);
+    scheduleNextStep(withFocus ? 4600 : 900, function(){
+      state.busy = false;
+      state.step++;
+      beginStep();
+    });
   }
 
   function doCat(cat, opts, done){
@@ -1832,7 +1813,24 @@
       });
     }, 80);
   }
-  function doPosts(){ doCat('support', {delay:60}); }
+  function doPosts(){
+    const withFocus = state.mode === 'detail' && state.jointFocus;
+    if(!withFocus){ doCat('support', {delay:60}); return; }
+    state.busy = true;
+    hideCTA();
+    if(AUDIO) AUDIO.sfx('knock', {gain:.35});
+    if(!gallery) buildGallery(false, true);
+    revealCat('support', 60, function(){
+      const idx = state.step;
+      const note = (COPY && COPY.steps && COPY.steps[idx] && COPY.steps[idx].joint) ? '节点 · ' + COPY.steps[idx].joint : '节点 · 将军柱上下做榫，把廊屋锁在拱架上';
+      focusJoint(new T.Vector3(7.5, 5.4, 2.1), note, new T.Vector3(1.1, 1.2, 3.6));
+      scheduleNextStep(4200, function(){
+        state.busy = false;
+        state.step++;
+        beginStep();
+      });
+    });
+  }
   function doColumns(){ doCat('columns', {delay:35}); }
   function doBeams(){
     state.busy = true;
@@ -1874,9 +1872,10 @@
       m.position.set(0, 6.90, 0);
       knock(58, .55, .55);
       creak();
-      // 受压下沉
+      // 受压下沉后回稳归零
+      if(window.WorkshopFX) window.WorkshopFX.onSnap(new T.Vector3(0, 6.2, 0), '压载锁紧 · 节点咬合');
       tweenVec(bridge, {x:0, y:-0.045, z:0}, .25, easeOut, function(){
-        tweenVec(bridge, {x:0, y:-0.02, z:0}, .35, easeOut);
+        tweenVec(bridge, {x:0, y:0, z:0}, .35, easeOut);
       });
       enableForce();
       setTimeout(function(){
@@ -1935,6 +1934,7 @@
   }
 
   function setForce(on){
+    if(on && (cfMode === 'wu' || cfMode === 'nails')) setCounterfactual(null);
     state.force = !!on;
     const btn = document.getElementById('forceBtn');
     if(btn){
@@ -1949,6 +1949,7 @@
       if(forceGroup) forceGroup.visible = false;
       clearForceColor();
     }
+    updateTelemetry();
   }
 
   let forceDots = null, forceDotData = null;
@@ -2021,7 +2022,7 @@
   const tipEl = document.getElementById('tip');
   const knowEl = document.getElementById('know');
   const autoBtn = document.getElementById('autoBtn');
-  const VOICE_STEPS = { quick:[2,5,10,11,12,13], detail:[0,1,3,7,10,11,13,15,19,21] };
+  const VOICE_STEPS = { quick:[2,5,10,11,12,13], detail:[0,2,5,10,11,12,13,14,15,22] };
   const spokenSteps = {};
   const tipV = new T.Vector3();
   let tipTick = 0, tipLastX = -1, tipLastY = -1, tipLastText = '';
@@ -2035,6 +2036,88 @@
       ticksEl.appendChild(el);
     }
   }
+  function updateTelemetry(){
+    const badgeEl = document.getElementById('telBadge');
+    const sanBar = document.getElementById('telSanBar');
+    const wuBar = document.getElementById('telWuBar');
+    const sanVal = document.getElementById('telSanVal');
+    const wuVal = document.getElementById('telWuVal');
+    const footEl = document.getElementById('telFoot');
+    if(!badgeEl || !sanBar || !wuBar) return;
+
+    let propsIdx = -1, loadIdx = -1, bracesIdx = -1;
+    steps.forEach(function(st, idx){
+      if(st.id === 'props') propsIdx = idx;
+      if(st.id === 'load') loadIdx = idx;
+      if(st.id === 'braces' && bracesIdx < 0) bracesIdx = idx;
+    });
+
+    let badge = '待锁机构 · 依赖支架', cls = 'tel-badge', foot = '三铰拱轴力示意 · 非有限元计算';
+    let sanRatio = 0, wuRatio = 0;
+
+    if(cfMode === 'wu'){
+      badge = '五节苗缺失 · 退化失稳';
+      cls = 'tel-badge warn';
+      sanRatio = 0.26;
+      wuRatio = 0.06;
+      foot = '反事实①：副拱断链，主拱退化为可变机构';
+    }else if(cfMode === 'braces'){
+      badge = '缺剪刀苗 · 横向侧晃';
+      cls = 'tel-badge warn';
+      sanRatio = 0.68;
+      wuRatio = 0.62;
+      foot = '反事实②：无横向斜撑锁死，风荷行步引发侧晃';
+    }else if(cfMode === 'nails'){
+      badge = '铁钉锁死 · 应力致斜';
+      cls = 'tel-badge warn';
+      sanRatio = 0.94;
+      wuRatio = 0.31;
+      foot = '反事实③（相传文兴桥）：刚性钉裂木纹致斜';
+    }else if(!state.started){
+      badge = '预演态 · 编拱待建';
+      sanRatio = 0;
+      wuRatio = 0;
+    }else if(state.step >= steps.length || (loadIdx >= 0 && state.step > loadIdx)){
+      badge = '压载锁紧 · 越压越牢';
+      cls = 'tel-badge ok';
+      const f = archForces(forceLevel + (state.step >= steps.length ? 0.25 : 0));
+      const all = f.san.concat(f.wu);
+      const maxF = Math.max.apply(null, all) || 1;
+      const avgSan = f.san.reduce(function(a,b){ return a+b; }, 0) / f.san.length;
+      const avgWu = f.wu.reduce(function(a,b){ return a+b; }, 0) / f.wu.length;
+      sanRatio = Math.min(1, avgSan / maxF);
+      wuRatio = Math.min(1, avgWu / maxF);
+      foot = state.force ? '朱砂力流激活 · 推力传向两岸牛头' : '三铰拱轴力示意 · 可开启「力流」查看';
+    }else if(propsIdx >= 0 && state.step > propsIdx){
+      badge = '静定成拱 · 自重独立';
+      cls = 'tel-badge ok';
+      const f = archForces(0.72);
+      const maxF = Math.max.apply(null, f.san.concat(f.wu)) || 1;
+      sanRatio = Math.min(1, (f.san.reduce(function(a,b){ return a+b; }, 0) / f.san.length) / maxF);
+      wuRatio = Math.min(1, (f.wu.reduce(function(a,b){ return a+b; }, 0) / f.wu.length) / maxF);
+      foot = '临时支架已撤 · 双系木拱自重平衡';
+    }else if(bracesIdx >= 0 && state.step >= bracesIdx){
+      badge = '双系互别 · 几何闭合';
+      sanRatio = 0.48;
+      wuRatio = 0.42;
+    }else{
+      badge = '待锁机构 · 依赖支架';
+      sanRatio = Math.min(0.35, Math.max(0, (state.step - 1) * 0.08));
+      wuRatio = Math.min(0.32, Math.max(0, (state.step - 4) * 0.06));
+    }
+
+    badgeEl.className = cls;
+    badgeEl.textContent = badge;
+    const sp = Math.round(sanRatio * 100);
+    const wp = Math.round(wuRatio * 100);
+    sanBar.style.width = sp + '%';
+    wuBar.style.width = wp + '%';
+    if(sanVal) sanVal.textContent = sp + '%';
+    if(wuVal) wuVal.textContent = wp + '%';
+    if(footEl) footEl.textContent = foot;
+    if(window.WorkshopFX) window.WorkshopFX.syncBlueprint(state.step, steps, cfMode, sanRatio, wuRatio);
+  }
+
   function renderHUD(){
     const s = currentStep();
     const n = Math.min(state.step + 1, steps.length);
@@ -2044,6 +2127,7 @@
       document.getElementById('hint').textContent = '三节苗管跨度，五节苗别住它，剪刀苗管前后。';
       if(knowEl){ knowEl.textContent = ''; knowEl.classList.remove('show'); }
       Array.prototype.forEach.call(ticksEl.children, function(el){ el.className = 'done'; });
+      updateTelemetry();
       return;
     }
     const c = COPY && COPY.steps[state.step];
@@ -2056,6 +2140,7 @@
     Array.prototype.forEach.call(ticksEl.children, function(el, i){
       el.className = i < state.step ? 'done' : (i === state.step ? 'now' : '');
     });
+    updateTelemetry();
   }
 
   function applyView(mode){
@@ -2100,8 +2185,8 @@
   });
 
   const forceBtn = document.getElementById('forceBtn');
-  const breakBtn = document.getElementById('breakBtn');
-  let brokenMeshes = [], isBroken = false, toastTimer = null;
+  let brokenMeshes = [], toastTimer = null;
+  let cfMode = null, cfSavedView = null, cfGhostGroup = null, nailGroup = null;
 
   function showToast(msg){
     const el = document.getElementById('toast');
@@ -2112,8 +2197,20 @@
   }
 
   const HOME_MIN_DISTANCE = 8;
-  let focusTimer = null, focusHome = null;
-  /* 特写期间点一下画布 = 不等了，马上回位交还控制 */
+  let focusTimer = null, focusHome = null, focusShadowPrev = null;
+  if(shadowLight && shadowLight.target && !shadowLight.target.parent) scene.add(shadowLight.target);
+  function restoreFocusShadow(){
+    if(!focusShadowPrev || !shadowLight || !shadowLight.shadow) return;
+    const sh = shadowLight.shadow.camera;
+    sh.left = focusShadowPrev.l; sh.right = focusShadowPrev.r;
+    sh.top = focusShadowPrev.t; sh.bottom = focusShadowPrev.b;
+    sh.updateProjectionMatrix();
+    shadowLight.position.copy(focusShadowPrev.pos);
+    if(shadowLight.target) shadowLight.target.position.copy(focusShadowPrev.target);
+    focusShadowPrev = null;
+    updateShadows();
+  }
+  /* 特写期间点一下画布 = 不等了，马上回位交还控制并提前推进步进 */
   function cancelJointFocus(){
     if(!cameraFocus) return;
     clearTimeout(focusTimer);
@@ -2124,6 +2221,7 @@
     }
     const home = focusHome;
     cameraFocus = false;
+    restoreFocusShadow();
     if(home){
       tweenVec(camera.position, {x:home.pos.x, y:home.pos.y, z:home.pos.z}, .25, easeOut);
       tweenNum(controls.target, 'x', home.target.x, .25, easeOut);
@@ -2134,24 +2232,46 @@
     controls.enabled = true;
     controls.minDistance = HOME_MIN_DISTANCE;
     controls.update();
+    if(stepAdvanceTimer){
+      clearTimeout(stepAdvanceTimer);
+      stepAdvanceTimer = null;
+      const fn = stepAdvanceFn;
+      stepAdvanceFn = null;
+      if(fn) setTimeout(fn, 260);
+    }
   }
-  function focusJoint(point, note){
+  function focusJoint(point, note, customOff){
     if(!point) return;
     if(!focusHome) focusHome = {pos: camera.position.clone(), target: controls.target.clone()};
     const home = focusHome;
-    /* 机位在构件排外侧（z +5.4）、节点上方 1.9：以前 (1.8,1.0,2.6) 会怼进梁堆里 */
-    const toPos = point.clone().add(new T.Vector3(1.2, 1.9, 5.4));
+    const off = customOff || new T.Vector3(0.95, 1.25, 3.65);
+    const toPos = point.clone().add(off);
     cameraFocus = true;
     controls.enabled = false;
     controls.minDistance = .8;
+    if(!focusShadowPrev && shadowLight && shadowLight.shadow){
+      const sh = shadowLight.shadow.camera;
+      focusShadowPrev = {
+        l: sh.left, r: sh.right, t: sh.top, b: sh.bottom,
+        pos: shadowLight.position.clone(),
+        target: shadowLight.target ? shadowLight.target.position.clone() : new T.Vector3()
+      };
+      const delta = focusShadowPrev.pos.clone().sub(focusShadowPrev.target);
+      if(shadowLight.target) shadowLight.target.position.copy(point);
+      shadowLight.position.copy(point).add(delta);
+      sh.left = -8; sh.right = 8; sh.top = 8; sh.bottom = -8;
+      sh.updateProjectionMatrix();
+      updateShadows();
+    }
     clearTimeout(focusTimer);
-    tweenVec(camera.position, {x:toPos.x, y:toPos.y, z:toPos.z}, .9, easeInOut);
-    tweenNum(controls.target, 'x', point.x, .9, easeInOut);
-    tweenNum(controls.target, 'y', point.y, .9, easeInOut);
-    tweenNum(controls.target, 'z', point.z, .9, easeInOut);
+    tweenVec(camera.position, {x:toPos.x, y:toPos.y, z:toPos.z}, .85, easeInOut);
+    tweenNum(controls.target, 'x', point.x, .85, easeInOut);
+    tweenNum(controls.target, 'y', point.y, .85, easeInOut);
+    tweenNum(controls.target, 'z', point.z, .85, easeInOut);
     focusTimer = setTimeout(function(){
       focusTimer = null;
-      tweenVec(camera.position, {x:home.pos.x, y:home.pos.y, z:home.pos.z}, .9, easeInOut, function(){
+      restoreFocusShadow();
+      tweenVec(camera.position, {x:home.pos.x, y:home.pos.y, z:home.pos.z}, .85, easeInOut, function(){
         cameraFocus = false;
         focusHome = null;
         controls.enabled = true;
@@ -2160,39 +2280,184 @@
       });
       tweenNum(controls.target, 'x', home.target.x, .7, easeInOut);
       tweenNum(controls.target, 'y', home.target.y, .7, easeInOut);
-      tweenNum(controls.target, 'z', home.target.z, .9, easeInOut);
-    }, 2600);
+      tweenNum(controls.target, 'z', home.target.z, .85, easeInOut);
+    }, 2500);
     if(note) showToast(note);
   }
 
-  function breakOne(){
-    isBroken = true;
-    if(gallery) applyView('arch');
-    brokenMeshes = [];
-    bridge.traverse(function(o){
-      if(o.isMesh && o.userData && o.userData.system === 'wu' && o.userData.seg === 1){
-        o.visible = false;
-        brokenMeshes.push(o);
-      }
-    });
-    tweenVec(bridge, {x:0, y:-0.38, z:0}, .8, easeOut);
-    tweenNum(bridge.rotation, 'z', .018, .9);
-    breakBtn.textContent = '复位';
-    showToast('五节苗断了一根。五节苗不再连续，三节苗成了机构。');
-    if(AUDIO){ AUDIO.sfx('error', {gain:.7}); if(COPY) AUDIO.say(COPY.viewNotes.break); }
-    if(state.force) setForce(false);
+  function clearCfGhosts(){
+    if(!cfGhostGroup) return;
+    while(cfGhostGroup.children.length){
+      const ch = cfGhostGroup.children.pop();
+      if(ch.geometry) ch.geometry.dispose();
+      if(ch.material) ch.material.dispose();
+    }
+    cfGhostGroup.visible = false;
   }
 
-  function restoreBreak(){
-    isBroken = false;
+  function addCfGhostFromMesh(m){
+    if(!cfGhostGroup){
+      cfGhostGroup = new T.Group();
+      bridge.add(cfGhostGroup);
+    }
+    cfGhostGroup.visible = true;
+    const g = new T.LineSegments(
+      new T.EdgesGeometry(m.geometry),
+      new T.LineBasicMaterial({color:0xff6b4a, transparent:true, opacity:0.65})
+    );
+    g.position.copy(m.position);
+    g.quaternion.copy(m.quaternion);
+    g.scale.copy(m.scale);
+    cfGhostGroup.add(g);
+  }
+
+  function buildNailGroup(){
+    if(nailGroup) return;
+    nailGroup = new T.Group();
+    const ironMat = new T.MeshStandardMaterial({
+      color: new T.Color(0x7c8792).convertSRGBToLinear(),
+      metalness: 0.82, roughness: 0.28
+    });
+    const crackMat = new T.LineBasicMaterial({color:0xff4826, transparent:true, opacity:0.9});
+    const ringMat = new T.MeshBasicMaterial({color:0xff4826, transparent:true, opacity:0.32, side:T.DoubleSide, depthWrite:false});
+    [-9.48, -7.0, -4.74, 4.74, 7.0, 9.48].forEach(function(x){
+      const upperIsSan = Math.abs(x) < 4.9;
+      const y = (upperIsSan ? sanY(x) : wuY(x)) + (upperIsSan ? .20 : .16);
+      const rows = upperIsSan ? [-2.2, 0, 2.2] : [-2.85, 0, 2.85];
+      rows.forEach(function(z){
+        const shaft = new T.Mesh(new T.CylinderGeometry(.055, .025, .95, 8), ironMat);
+        shaft.position.set(x, y - .12, z);
+        shaft.castShadow = true;
+        nailGroup.add(shaft);
+        const head = new T.Mesh(new T.BoxGeometry(.22, .08, .22), ironMat);
+        head.position.set(x, y + .38, z);
+        head.castShadow = true;
+        nailGroup.add(head);
+        const pts = [];
+        const faceZ = z + (z >= 0 ? .24 : -.24);
+        [[-0.75, 0.08], [0.78, -0.09], [-0.45, -0.14], [0.52, 0.12]].forEach(function(d){
+          pts.push(x, y + .06, faceZ, x + d[0], y + .06 + d[1], faceZ);
+        });
+        const cg = new T.BufferGeometry();
+        cg.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
+        nailGroup.add(new T.LineSegments(cg, crackMat));
+        const halo = new T.Mesh(new T.RingGeometry(.22, .42, 16), ringMat);
+        halo.position.set(x, y + .39, z);
+        halo.rotation.x = -Math.PI/2;
+        nailGroup.add(halo);
+      });
+    });
+    nailGroup.visible = false;
+    bridge.add(nailGroup);
+  }
+
+  function clearCounterfactualImmediate(){
+    for(let i = tweens.length - 1; i >= 0; i--){
+      const w = tweens[i];
+      if(w.obj === bridge.position || w.obj === bridge.rotation) tweens.splice(i, 1);
+    }
     brokenMeshes.forEach(function(o){ o.visible = true; });
     brokenMeshes = [];
-    tweenVec(bridge, {x:0, y:0, z:0}, .5, easeOut);
-    tweenNum(bridge.rotation, 'z', 0, .5);
-    breakBtn.textContent = '抽一根';
-    applyView(viewMode);
-    showToast('复位。');
-    if(AUDIO) AUDIO.sfx('chime', {gain:.6});
+    braces.forEach(function(m){ m.visible = true; });
+    clearCfGhosts();
+    if(nailGroup) nailGroup.visible = false;
+    if(state.force) colorByForce(); else clearForceColor();
+    Array.prototype.forEach.call(viewsEl.querySelectorAll('button[data-cf]'), function(b){
+      b.classList.remove('cf-on');
+      b.setAttribute('aria-pressed', 'false');
+    });
+  }
+
+  function setCounterfactual(mode){
+    if(mode === 'none') mode = null;
+    if(mode && cfMode === mode) mode = null;
+    clearCounterfactualImmediate();
+
+    if(!mode){
+      cfMode = null;
+      tweenVec(bridge, {x:0, y:0, z:0}, .45, easeOut);
+      tweenNum(bridge.rotation, 'x', 0, .45, easeOut);
+      tweenNum(bridge.rotation, 'y', 0, .45, easeOut);
+      tweenNum(bridge.rotation, 'z', 0, .45, easeOut);
+      if(cfSavedView){
+        const sv = cfSavedView;
+        cfSavedView = null;
+        applyView(sv);
+      }else{
+        applyView(viewMode);
+      }
+      const msg = (COPY && COPY.viewNotes && COPY.viewNotes.cfReset) || '已复位。';
+      showToast(msg);
+      if(AUDIO) AUDIO.sfx('chime', {gain:.55});
+      updateTelemetry();
+      updateShadows();
+      return;
+    }
+
+    if(cfMode === null && viewMode === 'all' && gallery){
+      cfSavedView = 'all';
+      applyView('arch');
+    }else{
+      applyView(viewMode);
+    }
+    cfMode = mode;
+
+    Array.prototype.forEach.call(viewsEl.querySelectorAll('button[data-cf]'), function(b){
+      const on = b.getAttribute('data-cf') === mode;
+      b.classList.toggle('cf-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    if(mode === 'wu'){
+      if(state.force) setForce(false);
+      bridge.traverse(function(o){
+        if(o.isMesh && o.userData && o.userData.system === 'wu' && o.userData.seg === 1){
+          o.visible = false;
+          brokenMeshes.push(o);
+          addCfGhostFromMesh(o);
+        }
+      });
+      tweenVec(bridge, {x:0, y:-0.42, z:0}, .75, easeOut);
+      tweenNum(bridge.rotation, 'x', 0, .5, easeOut);
+      tweenNum(bridge.rotation, 'y', 0, .5, easeOut);
+      tweenNum(bridge.rotation, 'z', .022, .85, easeOut);
+      const msg = (COPY && COPY.viewNotes && COPY.viewNotes.cfWu) || '五节苗断了一根。五节苗不再连续，三节苗成了机构。';
+      showToast(msg);
+      if(AUDIO){ AUDIO.sfx('error', {gain:.7}); if(COPY) AUDIO.say(COPY.viewNotes.cfWu || COPY.viewNotes.break); }
+    }else if(mode === 'braces'){
+      braces.forEach(function(m){
+        m.visible = false;
+        addCfGhostFromMesh(m);
+      });
+      tweenVec(bridge, {x:0, y:0, z:0}, .3, easeOut);
+      tweenNum(bridge.rotation, 'z', 0, .3, easeOut);
+      creak();
+      const msg = (COPY && COPY.viewNotes && COPY.viewNotes.cfBraces) || '抽掉剪刀苗，前后失去斜撑锁死，风吹人行即横向摇晃。';
+      showToast(msg);
+      if(AUDIO && COPY && COPY.viewNotes && COPY.viewNotes.cfBraces) AUDIO.say(COPY.viewNotes.cfBraces);
+    }else if(mode === 'nails'){
+      if(state.force) setForce(false);
+      buildNailGroup();
+      if(nailGroup) nailGroup.visible = true;
+      bridge.traverse(function(o){
+        if(o.isMesh && o.userData && o.userData.system && o.userData.seg !== undefined){
+          const hot = (o.userData.system === 'san' && o.userData.seg !== 1) || (o.userData.system === 'wu' && (o.userData.seg === 1 || o.userData.seg === 3));
+          o.material.emissive.setHex(0xc93022);
+          o.material.emissiveIntensity = hot ? 0.44 : 0.14;
+        }
+      });
+      tweenVec(bridge, {x:0.10, y:-0.16, z:0.20}, .7, easeOut);
+      tweenNum(bridge.rotation, 'x', 0.026, .8, easeOut);
+      tweenNum(bridge.rotation, 'y', 0, .5, easeOut);
+      tweenNum(bridge.rotation, 'z', -0.028, .8, easeOut);
+      creak();
+      const msg = (COPY && COPY.viewNotes && COPY.viewNotes.cfNails) || '换成铁钉（相传文兴桥反例）：刚性连接导致应力集中劈裂、桥身倾斜。';
+      showToast(msg);
+      if(AUDIO){ AUDIO.sfx('error', {gain:.65}); if(COPY && COPY.viewNotes && COPY.viewNotes.cfNails) AUDIO.say(COPY.viewNotes.cfNails); }
+    }
+
+    updateTelemetry();
+    updateShadows();
   }
 
   forceBtn.addEventListener('click', function(){
@@ -2200,7 +2465,11 @@
     if(COPY && COPY.viewNotes.force) showToast(COPY.viewNotes.force);
     if(AUDIO) AUDIO.sfx(state.force ? 'chime' : 'whoosh', {gain:.3});
   });
-  breakBtn.addEventListener('click', function(){ isBroken ? restoreBreak() : breakOne(); });
+  Array.prototype.forEach.call(viewsEl.querySelectorAll('button[data-cf]'), function(b){
+    b.addEventListener('click', function(){
+      setCounterfactual(b.getAttribute('data-cf'));
+    });
+  });
 
   function finish(){
     updateShadows();
@@ -2231,6 +2500,7 @@
     }
     document.body.classList.add('playing');
     document.getElementById('intro').classList.add('hide');
+    document.getElementById('intro').style.display = 'none';
     controls.autoRotate = false;
     renderer.domElement.style.cursor = 'grab';
     applyHomeCam();
@@ -2245,14 +2515,16 @@
     }
     beginStep();
   }
-  document.getElementById('startBtn').addEventListener('click', function(){ start('quick'); });
-  document.getElementById('startDetailBtn').addEventListener('click', function(){ start('detail'); });
-  autoBtn.addEventListener('click', function(){
+  function placeNow(){
     if(!state.active || state.busy || state.active.dragging) return;
+    initAudio();
     state.active.mesh.position.copy(state.active.targetPos);
     state.active.mesh.quaternion.copy(state.active.targetQuat);
     placeActive();
-  });
+  }
+  document.getElementById('startBtn').addEventListener('click', function(){ start('quick'); });
+  document.getElementById('startDetailBtn').addEventListener('click', function(){ start('detail'); });
+  autoBtn.addEventListener('click', placeNow);
   document.getElementById('againBtn').addEventListener('click', function(){ location.reload(); });
   document.getElementById('exploreBtn').addEventListener('click', function(){
     document.getElementById('end').classList.add('hide');
@@ -2263,10 +2535,12 @@
     controls.update();
   });
   window.addEventListener('keydown', function(e){
-    if(e.key !== 'Enter' || !state.active || state.busy || state.active.dragging) return;
-    state.active.mesh.position.copy(state.active.targetPos);
-    state.active.mesh.quaternion.copy(state.active.targetQuat);
-    placeActive();
+    if(e.key !== 'Enter' || e.repeat) return;
+    if(!quizEl.classList.contains('hide')) return;
+    if(certModal && !certModal.classList.contains('hide')) return;
+    const jg = document.getElementById('jg-root');
+    if(jg && jg.offsetParent !== null) return;
+    placeNow();
   });
   document.getElementById('soundBtn').addEventListener('click', function(){
     if(AUDIO){
@@ -2302,6 +2576,129 @@
   if(jointBtn) jointBtn.addEventListener('click', function(){
     state.jointFocus = !state.jointFocus;
     this.textContent = state.jointFocus ? '节点 · 开' : '节点 · 关';
+  });
+
+  /* 造桥记竣工铭牌生成（宣纸编辑风，不含任何个人身份信息） */
+  function renderCert(){
+    const cv = document.getElementById('certCanvas');
+    if(!cv) return;
+    const g = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    // 宣纸底色与细格暗纹
+    g.fillStyle = '#f3eee3';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(33,26,20,0.045)';
+    g.lineWidth = 1;
+    for(let x=0; x<W; x+=40){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,H); g.stroke(); }
+    for(let y=0; y<H; y+=40){ g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); }
+
+    // 双层古典边框
+    g.strokeStyle = '#8b6f47';
+    g.lineWidth = 2;
+    g.strokeRect(24, 24, W - 48, H - 48);
+    g.strokeStyle = '#d6cbb7';
+    g.lineWidth = 1;
+    g.strokeRect(34, 34, W - 68, H - 68);
+
+    // 顶部标注
+    g.fillStyle = '#a63a2e';
+    g.font = '600 13px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText('泰顺泗溪 · 编木拱廊桥数字孪生竣工铭牌', 62, 76);
+    const now = new Date();
+    const dateStr = now.getFullYear() + '.' + String(now.getMonth()+1).padStart(2,'0') + '.' + String(now.getDate()).padStart(2,'0');
+    g.fillStyle = '#847768';
+    g.textAlign = 'right';
+    g.fillText('竣工日期 · ' + dateStr, W - 62, 76);
+    g.textAlign = 'left';
+
+    g.strokeStyle = '#d6cbb7';
+    g.beginPath(); g.moveTo(62, 94); g.lineTo(W - 62, 94); g.stroke();
+
+    // 主标题与朱砂印章
+    g.fillStyle = '#211a14';
+    g.font = '700 54px "Source Han Serif SC","Songti SC","SimSun",serif';
+    g.fillText('北涧桥 · 造桥记', 62, 168);
+
+    g.fillStyle = '#a63a2e';
+    g.fillRect(W - 142, 114, 78, 108);
+    g.fillStyle = '#f3eee3';
+    g.font = '600 22px "Source Han Serif SC","Songti SC","SimSun",serif';
+    ['无','钉','成','拱'].forEach(function(ch, idx){
+      g.fillText(ch, W - 114, 144 + idx * 23);
+    });
+
+    const modeLabel = state.mode === 'detail' ? '二十三步匠作工坊 · 逐件入卯' : '十四步速览工坊 · 核心编拱';
+    g.fillStyle = '#52473c';
+    g.font = '500 20px "Source Han Serif SC","Songti SC","SimSun",serif';
+    g.fillText('已完成：' + modeLabel + '（双系编织合龙）', 62, 212);
+
+    // 口诀引文卡片
+    g.fillStyle = '#faf7f0';
+    g.fillRect(62, 240, W - 124, 102);
+    g.strokeStyle = '#d6cbb7';
+    g.strokeRect(62, 240, W - 124, 102);
+    g.fillStyle = '#a63a2e';
+    g.fillRect(62, 240, 4, 102);
+    g.fillStyle = '#211a14';
+    g.font = '600 21px "Source Han Serif SC","Songti SC","SimSun",serif';
+    g.fillText('「 顶 · 别 · 撑 · 压 」—— 三节苗管跨度，五节苗别住，廊屋压载愈紧', 88, 282);
+    g.fillStyle = '#5c5044';
+    g.font = '15px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText('无钉、无铆、无桥墩：以两套折边木拱在空间内互相别压，借木销穿锁与上部建筑自重稳立溪上。', 88, 316);
+
+    // 四项数据卡
+    const specs = [
+      ['51.87 m', '实测口径全长'],
+      ['29.0 m', '编木拱净跨'],
+      ['3 + 5 排', '双系统真编织'],
+      ['0 颗', '金属铁钉连接']
+    ];
+    const cw = (W - 124 - 36) / 4;
+    specs.forEach(function(item, i){
+      const bx = 62 + i * (cw + 12);
+      g.fillStyle = '#faf7f0';
+      g.fillRect(bx, 372, cw, 118);
+      g.strokeStyle = '#d6cbb7';
+      g.strokeRect(bx, 372, cw, 118);
+      g.fillStyle = '#a63a2e';
+      g.font = '700 32px "Source Han Serif SC","Songti SC","SimSun",serif';
+      g.fillText(item[0], bx + 20, 428);
+      g.fillStyle = '#847768';
+      g.font = '14px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.fillText(item[1], bx + 20, 464);
+    });
+
+    // 页脚声明
+    g.strokeStyle = '#d6cbb7';
+    g.beginPath(); g.moveTo(62, 520); g.lineTo(W - 62, 520); g.stroke();
+    g.fillStyle = '#847768';
+    g.font = '13px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText('编梁 · 北涧桥 — 非遗木拱廊桥交互数字孪生', 62, 552);
+    g.textAlign = 'right';
+    g.fillText('结构与力流为科普示意 · 非测绘修缮依据', W - 62, 552);
+    g.textAlign = 'left';
+  }
+
+  const certModal = document.getElementById('certModal');
+  function openCertModal(){
+    renderCert();
+    if(certModal) certModal.classList.remove('hide');
+    if(AUDIO) AUDIO.sfx('chime', {gain:.45});
+  }
+  const certBtn = document.getElementById('certBtn');
+  if(certBtn) certBtn.addEventListener('click', openCertModal);
+  const certClose = document.getElementById('certClose');
+  if(certClose) certClose.addEventListener('click', function(){
+    if(certModal) certModal.classList.add('hide');
+  });
+  const certDownload = document.getElementById('certDownload');
+  if(certDownload) certDownload.addEventListener('click', function(){
+    const cv = document.getElementById('certCanvas');
+    if(!cv) return;
+    const link = document.createElement('a');
+    link.download = '北涧桥_造桥记竣工铭牌.png';
+    link.href = cv.toDataURL('image/png');
+    link.click();
   });
 
   /* 知识小测验 */
@@ -2395,7 +2792,6 @@
   /* 调试：直接看合龙后的灰盒 */
   function makeArch(group, opt){
     opt = opt || {};
-    const seenNodes = {};
     const op = opt.opacity === undefined ? 1 : opt.opacity;
     const M = function(base){
       const m = base.clone();
@@ -2412,7 +2808,6 @@
       const n = segmentCount(system);
       const sec = system === 'san' ? SEC_SAN : SEC_WU;
       const rows = ROWS[system];
-      const midRow = (rows.length - 1) >> 1;
       for(let i=0;i<n;i++){
         for(let r=0;r<rows.length;r++){
           const a = nodeAt(system, i), b = nodeAt(system, i+1);
@@ -2423,20 +2818,6 @@
           if(r===0){
             group.add(joint(a[0], a[1], z, system));
             group.add(joint(b[0], b[1], z, system));
-          }
-          if(r === midRow && window.BridgeJoints && state.mode === 'detail'){
-            try{
-              const p = (a[1] >= b[1]) ? a : b;
-              const key = p[0].toFixed(2) + ',' + p[1].toFixed(2) + ',' + z.toFixed(2);
-              if(!seenNodes[key]){
-                seenNodes[key] = true;
-                const ng = window.BridgeJoints.node(T, {x:p[0], y:p[1], z:z, members:[{a:a, b:b, system:system}], system:system}, {});
-                if(ng){
-                  ng.traverse(function(o){ o.userData.system = system; });
-                  group.add(ng);
-                }
-              }
-            }catch(e){}
           }
         }
       }
@@ -2457,9 +2838,24 @@
     applyHomeCam();
     controls.update();
     document.getElementById('intro').classList.add('hide');
+    document.getElementById('intro').style.display = 'none';
     controls.autoRotate = false;
 
     makeArch(bridge);
+    if(state.mode === 'detail' && window.BridgeJoints){
+      ['san','wu'].forEach(function(sys){
+        const rows = [ROWS[sys][0], 0, ROWS[sys][ROWS[sys].length - 1]];
+        window.BridgeJoints.nodeList(sys).forEach(function(n){
+          rows.forEach(function(rz){
+            const ng = window.BridgeJoints.node(T, {x:n.x, y:n.y, z:rz, system:sys, members:n.members}, {});
+            if(ng){
+              ng.traverse(function(o){ if(o.isMesh) o.userData.system = sys; });
+              bridge.add(ng);
+            }
+          });
+        });
+      });
+    }
     buildTies();
     buildBraces();
     braces.forEach(function(m){ m.visible = true; m.material.opacity = 1; });
@@ -2498,9 +2894,37 @@
   }
 
   if(QS.has('clean')){
-    document.querySelectorAll('header,#hud,#legend,#views,#tip,#cta,#toast,.veil').forEach(function(el){ el.style.display = 'none'; });
+    document.querySelectorAll('header,#hud,#legend,#telemetry,#views,#tip,#autoBtn,#cta,#toast,#snap-flash,.veil').forEach(function(el){ el.style.display = 'none'; });
+  }
+  if(window.WorkshopFX){
+    window.WorkshopFX.init({
+      THREE: T, scene: scene, camera: camera, controls: controls, renderer: renderer,
+      env: env, hallLights: hallLightsRef, bridge: bridge,
+      tweenVec: tweenVec, tweenNum: tweenNum, easeInOut: easeInOut,
+      getHomeCam: homeCam, updateShadows: updateShadows
+    });
+    const moodArg = QS.get('mood');
+    window.WorkshopFX.setMood((moodArg === 'dawn' || moodArg === 'night' || moodArg === 'dusk') ? moodArg : 'dusk');
   }
   if(QS.has('view')) applyView(QS.get('view'));
+  if(QS.has('cf')){
+    const cfArg = QS.get('cf');
+    if(cfArg === 'wu' || cfArg === 'braces' || cfArg === 'nails'){
+      setTimeout(function(){ setCounterfactual(cfArg); }, 120);
+    }
+  }
+  if(QS.has('gallery') && window.JointGallery){
+    const gIdx = Math.max(0, (parseInt(QS.get('gallery'), 10) || 1) - 1);
+    setTimeout(function(){
+      window.JointGallery.open(gIdx);
+      if(QS.has('snap') && window.JointGallery._snap){
+        setTimeout(function(){ window.JointGallery._snap(parseFloat(QS.get('snap')) || 0.75); }, 180);
+      }
+    }, 150);
+  }
+  if(QS.has('cert')){
+    setTimeout(openCertModal, 180);
+  }
 
   /* ---------------------------------------------------------- 循环 */
   let perfFrames = 0, perfTime = 0, perfDone = false;
@@ -2523,9 +2947,17 @@
     stepTweens(dt);
     autoQuality(dt);
     if(!cameraFocus) controls.update();
-    if(tweens.length) renderer.shadowMap.needsUpdate = true;
+    if(cfMode === 'braces'){
+      bridge.position.z = Math.sin(t * 3.2) * 0.38;
+      bridge.rotation.x = Math.sin(t * 3.2) * 0.034;
+      bridge.rotation.y = Math.cos(t * 3.2) * 0.012;
+      renderer.shadowMap.needsUpdate = true;
+    }else if(tweens.length){
+      renderer.shadowMap.needsUpdate = true;
+    }
     updateForce(t);
     if(envUpdate) envUpdate(t);
+    if(window.WorkshopFX) window.WorkshopFX.update(dt, t, state.active);
 
     if(state.active && !state.active.dragging){
       state.active.ghost.material.opacity = .48 + Math.sin(t*2.6)*.12;
@@ -2545,7 +2977,7 @@
           tipEl.style.transform = 'translate(-50%,-115%) translate(' + x + 'px,' + y + 'px)';
           tipLastX = x; tipLastY = y;
         }
-        const txt = state.active.dragging ? '松手入卯' : '拖动 · 放进红框';
+        const txt = state.active.dragging ? (state.active.near ? '✓ 已对准卯口 · 松手落销' : '拖动 · 对准红框') : '拖动 · 放进红框';
         if(txt !== tipLastText){ tipEl.textContent = txt; tipLastText = txt; }
       }
       tipEl.classList.add('show');
@@ -2571,7 +3003,7 @@
     lastHome = h;
   });
 
-  window.__proto = {camera:camera, controls:controls, state:state, setForce:setForce, archForces:archForces, bridge:bridge, renderer:renderer, scene:scene, preview:function(){ return previewGroup; }};
+  window.__proto = {camera:camera, controls:controls, state:state, setForce:setForce, archForces:archForces, bridge:bridge, renderer:renderer, scene:scene, preview:function(){ return previewGroup; }, setView:applyView, openCert:openCertModal, updateTelemetry:updateTelemetry, setCounterfactual:setCounterfactual, getCounterfactual:function(){ return cfMode; }, setMood:function(m){ if(window.WorkshopFX) window.WorkshopFX.setMood(m); }, flyCam:function(c){ if(window.WorkshopFX) window.WorkshopFX.flyCam(c); }};
 })();
 </script>
 </body>
