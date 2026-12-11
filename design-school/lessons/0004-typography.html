@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 4 课 · 文字设计 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  /* ---- 本课专属：行长 × 行高配平演示 ---- */
+  .measure-demo { max-width: 640px; margin: 0 auto; }
+  .measure-demo .mtext {
+    color: var(--ink-2); transition: .25s;
+    border-left: 2px solid var(--line); padding-left: 14px;
+  }
+  /* 窄列 22em + 1.5 */
+  [data-m="narrow"] .mtext { max-width: 22em; font-size: 15px; line-height: 1.5; }
+  /* 宽列 40em + 1.5 */
+  [data-m="wide"]   .mtext { max-width: 40em; font-size: 15px; line-height: 1.5; }
+  /* 宽列 40em + 1.9 */
+  [data-m="wide-lh"].mtext-wrap .mtext { max-width: 40em; font-size: 15px; line-height: 1.9; }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">REFACTORING UI · 设计课 <span class="no">第 4 课 / 共 9 章</span></div>
+    <h1 class="lesson-title">文字设计</h1>
+    <p class="lede">先说好消息：你的 h1 行高 0.94、全大写标签放宽字距——这两处正是书里点名的「专业细节」，你已经在做了。这一课补上缺的那块：<strong>字号阶梯</strong>（你的 CSS 里散落着 18 个随手字号），以及行长、行高、字距的配平公式。</p>
+    <div class="lesson-meta">
+      <span>约 15 分钟</span>
+      <span>出处：第 4 章「文字设计」</span>
+      <span>规则编号：§4.1–§4.8</span>
+    </div>
+  </header>
+
+  <h2><span class="secno">§ 1</span>建立字号阶梯（§4.1）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §4.1 / §4.1.1d</div>
+    <p>提前定好一套字号，之后只从里面取。界面设计直接<strong>手工挑值</strong>，别用数学公式推。</p>
+    <p>别用 em 定义字号——嵌套会让计算值滑出阶梯。用 px 或 rem。</p>
+  </div>
+
+  <div class="recipe">
+    <div class="recipe-label">配方 · 书中的字号阶梯（与间距阶梯同源）</div>
+    <table>
+      <tr><th>阶梯</th><td>12 · 14 · 16 · 18 · 20 · 24 · 30 · 36 · 48 · 60 · 72</td></tr>
+      <tr><th>为什么手工挑</th><td>模数阶梯（黄金比例、4:5）会长出 31.25px、39.063px 这类小数，浏览器各自取整还会差一像素；而且界面需要的「中间尺寸」比文章多，比例太死</td></tr>
+      <tr><th>为什么不用 em</th><td>1.25em=20px，里面再嵌 .875em 算出 17.5px——一个谁都没选过的值（§4.1.2）。rem 更佳：还尊重用户的浏览器字号设置</td></tr>
+    </table>
+  </div>
+
+  <div class="prose">
+    <p>审你的 <code>index.html</code>：10、10.5、11、11.5、12、13、13.5、14、14.5、15、16、18、19、21–32、26–36、28–44、31、78–170——<strong>十八个字号</strong>。和第 3 课的间距是同一种病：<em>每个都情有可原，合起来就是噪</em>。13 和 13.5 之间的差别，读者只会理解成「不一致」，不会理解成「层级」。</p>
+    <p>（大标题的 clamp(78px,14vw,170px) 是例外——那是<em>展示字</em>，一个页面留一个这样的值是合理的，把它当唯一的 display 档位供起来。）</p>
+  </div>
+
+  <h2><span class="secno">§ 2</span>行长：45–75 个字符（§4.3）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §4.3</div>
+    <p>段落宽度按阅读体验定，不按布局需要定。每行 <strong>45–75 个字符</strong>，网页上用 <strong>20–35em</strong> 定宽最稳。</p>
+    <p>行长是「读」的约束，图片宽度是「放」的约束——两者无关，各管各的（§4.3.1）。</p>
+  </div>
+
+  <div class="prose">
+    <p>行太长，眼睛从行尾跳回行首时容易<em>串行</em>——读重一行或漏掉一行，多半是行长超标。这里有个换算细节：45–75 是拉丁字符，中文一个汉字约占 1em，所以中文正文的舒适区间是<strong>每行 25–38 字，宽度 25–38em</strong>。你的 <code>.copy p{max-width:480px}</code> 在 15px 下约 32em，<em>正好</em>在带内。但 hero 的 <code>.lede</code>（590px）配上第 1 课改成的 16px 后约 37em——踩在带边上，实操里一并处理。</p>
+  </div>
+
+  <h2><span class="secno">§ 3</span>行高是配出来的，不是常量（§4.5）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §4.5</div>
+    <p>「行高 1.5 万岁」是起点不是答案。两个方向：<strong>行越宽 → 行高越大</strong>（1.5 → 2）；<strong>字越大 → 行高越小</strong>（大标题可以到 1）。</p>
+  </div>
+
+  <p>行长和行高是绑在一起卖的——换挡感受一下：</p>
+
+  <div class="demo">
+    <div class="demo-toolbar" role="group" aria-label="行长与行高配平演示">
+      <button class="chip" data-set="narrow" aria-pressed="false">窄列 22em · 行高 1.5</button>
+      <button class="chip" data-set="wide" aria-pressed="true">宽列 40em · 行高 1.5</button>
+      <button class="chip" data-set="wide-lh" aria-pressed="false">宽列 40em · 行高 1.9</button>
+      <span class="hint">同一段话 · 三种配平</span>
+    </div>
+    <div class="demo-stage" id="mdemo" data-m="wide">
+      <div class="measure-demo mtext-wrap">
+        <p class="mtext">编木拱的秘密不在木头，而在顺序：三节苗先顶出跨度，五节苗再从下面穿进去，两套系统在节点上一上一下地互相别住。牛头横向咬住两岸，剪刀苗锁住前后。桥面压上去的那一下，节点只会更紧——机构就此变成结构，短木头从此自己站立。</p>
+      </div>
+    </div>
+    <div class="demo-note" id="m-note">宽列配 1.5：换行时眼睛的回跳距离变长，行与行容易粘在一起——读两遍、漏一行，就是它。</div>
+  </div>
+
+  <div class="prose">
+    <p>你的页面在这条上几乎全对：<code>h1</code> 行高 0.94（§4.5.2 大字收紧）、正文 1.8、<code>.lede</code> 1.9（§4.5.1 宽列放大）——<strong>你已经在按比例配平了，只是可能没意识到这是条规则</strong>。现在它变成了你可以在评审时说出口的东西。</p>
+    <p>顺带两小条：<strong>混排字号要按基线对齐</strong>，不是垂直居中（§4.4）——你的 <code>.sechead</code> 用了 <code>align-items:baseline</code>，<code>.stats</code> 里大数字和小单位是行内排列自然共享基线，都对。<strong>数字列右对齐</strong>（§4.7.2）、<strong>长文本别居中</strong>（§4.7.1，两三行是上限）。</p>
+  </div>
+
+  <h2><span class="secno">§ 4</span>字距：两处该动，别处别动（§4.8）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §4.8</div>
+    <p>默认相信字体设计师，别动字距。只有两个例外：</p>
+    <p>大标题<strong>收紧</strong>（§4.8.1）；全大写文字<strong>放宽</strong>（§4.8.2）。方向不能反。</p>
+  </div>
+
+  <div class="prose">
+    <p>为什么全大写要放宽？小写字母有上伸部、下伸部、x 高度内的差异，词形本身就是阅读线索；全大写把这条线索抹平了，每个字母一样高，只能逐字辨认——加宽字距是把辨认所需的间隔还给它。</p>
+    <p>你的 <code>.mono{letter-spacing:.2em}</code>、<code>.kicker{letter-spacing:.24em}</code> 全大写标签都放宽了（对）；<code>h1.title{letter-spacing:-.02em}</code> 大标题收紧了（也对）。这一条你已经凭手感做对了——<strong>现在它从手感升级成了规则</strong>，以后评审别人的页面时可以直接引用 §4.8.1/§4.8.2。</p>
+    <p>挑字体（§4.2）三句话：不信品味就用系统字体栈；少于五个字重的字体先跳过；按热度排序借大家的判断。你的 <code>--sans</code> 就是系统栈，<code>--serif</code> 思源宋体字重齐全——都站得住。</p>
+  </div>
+
+  <h2><span class="secno">§ 5</span>眼力自测</h2>
+  <p class="prose" style="color:var(--muted);font-size:14px;">不看上文，凭记忆答。</p>
+
+  <div class="quiz" id="quiz">
+
+    <div class="q" data-answer="0">
+      <p class="q-text"><span class="q-no">Q1</span>界面设计的字号阶梯，书中推荐怎么来？</p>
+      <button class="opt">手工定好阶梯</button>
+      <button class="opt">黄金比例递推</button>
+      <button class="opt">em 相对推算</button>
+      <button class="opt">每处单独微调</button>
+      <div class="explain"><b>手工挑值（§4.1.1d）。</b>模数阶梯长小数、跨浏览器取整不一致，而且界面需要的中间尺寸比公式给的密。字号单位用 px 或 rem，不用 em（§4.1.2）。</div>
+    </div>
+
+    <div class="q" data-answer="1">
+      <p class="q-text"><span class="q-no">Q2</span>正文段落每行的舒适字符数是？</p>
+      <button class="opt">每行 20–35 个</button>
+      <button class="opt">每行 45–75 个</button>
+      <button class="opt">每行 80–100 个</button>
+      <button class="opt">每行越多越好</button>
+      <div class="explain"><b>45–75 字符（§4.3）。</b>换算成宽度是 20–35em。中文一个字约 1em，所以中文正文按每行 25–38 字控制。行长和图片宽度是两种约束，可以不同宽（§4.3.1）。</div>
+    </div>
+
+    <div class="q" data-answer="3">
+      <p class="q-text"><span class="q-no">Q3</span>大号标题的行高可以放到多小？</p>
+      <button class="opt">行高 1.5 起步</button>
+      <button class="opt">行高 1.25 保险</button>
+      <button class="opt">行高 2.0 舒展</button>
+      <button class="opt">行高 1.0 就行</button>
+      <div class="explain"><b>可以到 1.0（§4.5.2）。</b>字越大，眼睛找下一行越不费劲，行距的帮助越小；大标题配 1.5 反而散架。你的 h1 是 0.94——比书说的还紧，展示字成立。</div>
+    </div>
+
+    <div class="q" data-answer="2">
+      <p class="q-text"><span class="q-no">Q4</span>全大写的小标签，字距应该？</p>
+      <button class="opt">把字距收紧一点</button>
+      <button class="opt">换一款衬线字体</button>
+      <button class="opt">把字距放宽一点</button>
+      <button class="opt">把字号调小一档</button>
+      <div class="explain"><b>放宽（§4.8.2）。</b>全大写抹平了词形线索，只能逐字辨认，宽字距把间隔还回去。方向记牢：大标题收紧、全大写放宽，不能反。</div>
+    </div>
+
+  </div>
+
+  <h2><span class="secno">§ 6</span>实操：给文字也立一部宪法（15 分钟）</h2>
+
+  <div class="exercise">
+    <div class="ex-label">HOMEWORK · index.html</div>
+    <h3>十八个字号，归编成一个阶梯</h3>
+    <div class="ex-meta">第 3 课归了间距，这课轮到字号。方法一样：先立法，再归位。</div>
+    <ol>
+      <li>在 <code>:root</code> 定义字号阶梯：<code>--t-xs:12px; --t-sm:14px; --t-base:16px; --t-md:18px; --t-lg:20px; --t-xl:24px; --t-2xl:30px; --t-3xl:36px; --t-4xl:48px;</code> 正文 <code>body</code> 从 15px 升到 <code>--t-base</code>（16px，浏览器默认值）。</li>
+      <li>归位：<code>12/11.5→--t-xs</code>、<code>13/13.5/14/14.5→--t-sm</code>、<code>15/16→--t-base</code>、<code>18/19→--t-md</code> 或 <code>--t-lg</code>、<code>21→--t-lg</code> 或 <code>--t-xl</code>、<code>31→--t-xl</code> 或 <code>--t-2xl</code>。大标题的 clamp 保留，作为唯一的 display 档。</li>
+      <li>把 <code>.lede</code> 的 <code>max-width:590px</code> 改成 <code>max-width:35em</code>——行长约束从此跟着字号走，以后正文再改字号也不会超标。</li>
+      <li>逐处检查行高是否还符合配平：改大字号的地方行高该收，改宽的段落行高该放。</li>
+      <li>回对话告诉我：归位后哪一处的层级感变化最明显（我猜是 13/13.5 合并成 14 之后）。</li>
+    </ol>
+    <details>
+      <summary>卡住了再看 · 提示</summary>
+      <p>① .figbar/.meta 这类 10–11px 的标签在第 1 课已提到 12px，正好落进 --t-xs，不用再动。② .sub 的 clamp(21px,2.6vw,32px) 建议收成 clamp(20px,2.6vw,30px)，两端都落进阶梯。③ 归位后如果某处文字「变大变吵了」，检查它的颜色是不是也该跟着退一档（--ink-2 → --muted）——字号上调后，用颜色补偿层级。</p>
+    </details>
+  </div>
+
+  <div class="ask">
+    <b>随时问我。</b>至此「系统化」三部曲完成：颜色三档（第 1 课）→ 间距九档（第 3 课）→ 字号九档（本课）。你的项目已经有了一套自己的微型设计系统。下一课第 5 章「色彩的运用」：HSL 思维、色阶怎么长出来、灰也分冷暖——会用到你装的 refactoring-ui 技能里的配色脚本，现场给你的印章红 #a63a2e 长出一整条色阶。说「下一课」继续。
+  </div>
+
+  <footer class="lesson-end">
+    <a href="../source/04-文字设计.md">本章原文（中译全文）</a>
+    <a href="../lessons/0003-layout-spacing.html">上一课</a>
+    <a href="../lessons/0005-color.html">下一课 · 色彩的运用</a>
+  </footer>
+
+</article>
+
+<script>
+  // 行长 × 行高配平演示
+  var mdemo = document.getElementById('mdemo');
+  var mnote = document.getElementById('m-note');
+  var mnotes = {
+    narrow:  '窄列 22em 配 1.5：回跳距离短，1.5 够用——这就是书里「1.5 是好起点」的本意。',
+    wide:    '宽列配 1.5：换行时眼睛的回跳距离变长，行与行容易粘在一起——读两遍、漏一行，就是它。',
+    'wide-lh': '同一个宽列，行高放到 1.9：行与行分开了，读起来立刻稳。行长每放宽一档，行高跟上一步。'
+  };
+  document.querySelectorAll('.demo-toolbar .chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.demo-toolbar .chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      chip.setAttribute('aria-pressed', 'true');
+      mdemo.dataset.m = chip.dataset.set;
+      mnote.textContent = mnotes[chip.dataset.set];
+    });
+  });
+
+  // 测验
+  document.querySelectorAll('#quiz .q').forEach(function (q) {
+    var answer = parseInt(q.dataset.answer, 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function (opt, i) {
+      opt.addEventListener('click', function () {
+        opts.forEach(function (o) { o.disabled = true; });
+        opts[answer].classList.add('correct');
+        if (i !== answer) opt.classList.add('wrong');
+        explain.classList.add('show');
+      });
+    });
+  });
+</script>
+</body>
+</html>

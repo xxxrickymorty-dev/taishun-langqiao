@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 7 课 · 图片的运用 + 收尾打磨 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  /* ---- 本课专属：边框三替代 ---- */
+  .sep-demo { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; }
+  .sep-demo .row { padding: 12px 14px; font-size: 13.5px; color: var(--ink-2); background: var(--card); }
+  .sep-demo .row b { font-family: var(--serif); color: var(--ink); font-size: 15px; margin-right: 8px; }
+  [data-sep="border"]   .row { border: 1px solid var(--line); margin-bottom: -1px; }
+  [data-sep="shadow"]   .row { box-shadow: 0 1px 3px rgba(23,19,15,.12); margin-bottom: 12px; border-radius: 2px; }
+  [data-sep="spacing"]  .row { margin-bottom: 24px; }
+  [data-sep="spacing"]  .row:last-child { margin-bottom: 0; }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">REFACTORING UI · 设计课 <span class="no">第 7 课 / 共 9 章</span></div>
+    <h1 class="lesson-title">图片的运用 + 收尾打磨</h1>
+    <p class="lede">两章合成一课——都是「最后那 10% 的精致度」。你已经有三处达标（强调色左边条、hero 网格纹、16px 重画的 favicon），这一课点名表扬，然后补上图片对比度和空状态这两块短板。</p>
+    <div class="lesson-meta">
+      <span>约 15 分钟</span>
+      <span>出处：第 7 章 + 第 8 章</span>
+      <span>规则编号：§7.1–§7.4 / §8.1–§8.6</span>
+    </div>
+  </header>
+
+  <h2><span class="secno">§ 1</span>图上的文字需要稳定的对比度（§7.2）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §7.2</div>
+    <p>文字在图上看不清，问题不在文字，在图片：照片明暗跨度太大，白字暗处清楚亮处消失，深字反之。</p>
+    <p>四副药，由粗到细：半透明蒙版 → 降图片对比度 → 给图片着色 → 文字光晕。</p>
+  </div>
+
+  <div class="prose">
+    <p>你的页面没踩这个坑——因为 <code>.herocta</code> 带实底纸色卡片，文字从不直接压在图上。但有两个前瞻药方记好（§7.2.5 和 §7.2.4）：想保留图片更多明暗变化时，给文字加<strong>光晕式阴影</strong>——大模糊半径、<strong>零偏移</strong>（是光晕，不是影子）；想让背景图和品牌色更搭，三步着色：降对比 → 降饱和 → multiply 叠一层纯色（你的印章红或暖黑都行）。</p>
+  </div>
+
+  <h2><span class="secno">§ 2</span>每张图都有它该有的尺寸（§7.3）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §7.3</div>
+    <p>按 16–24px 画的图标放大 3–4 倍会「笨重」；全尺寸截图缩到 70%，16px 的字变 4px；128px 的 logo 缩成 favicon 会糊成一团。</p>
+    <p>方向：大图标装进带底色的形状；截图在更小屏幕尺寸下重截或只截局部；favicon 按目标尺寸重画极简版。</p>
+  </div>
+
+  <div class="prose">
+    <p>你的 favicon 是标准答案：<code>data:image/svg+xml</code> 里那个 16px 格子的「编」字——<strong>按目标尺寸重画、取舍握在自己手里</strong>，正是 §7.3.3 说的做法。</p>
+    <p>但 <code>arch.png</code>、<code>build.png</code> 这几张 Three.js 渲染图有 §7.3.2 的风险：如果它们带着缩小后的界面文字，读者会凑到屏幕前辨认 4px 的字。程序化渲染的好处是你可以<strong>随手重渲染</strong>：调高分辨率出图（2x），或者干脆渲染时隐藏 HUD 只留桥体——你的 <code>arch.png</code>（隐藏廊屋）已经是「只截一部分」的正确思路了。</p>
+    <p>顺带 §7.4.2（防背景渗色）：图和背景颜色相近时，别先加边框，加一层轻微内阴影更稳——边框颜色经常和图片里的颜色打架，而内阴影几乎没人注意到。你的 <code>.frame</code> 用了边框 + 更深底色，成立；哪天发现打架，记得换内阴影。</p>
+  </div>
+
+  <h2><span class="secno">§ 3</span>收尾打磨：把已有的东西超常发挥（§8.1–§8.3）</h2>
+
+  <div class="prose">
+    <p>三招，你的页面已经用了一招半：</p>
+    <ul style="color:var(--ink-2);padding-left:24px;line-height:2.1;">
+      <li><strong>强调色边框（§8.2）</strong>：给平淡处加一条彩边——卡片顶、激活的导航项、提示侧边、大标题下。你的 <code>.note{border-left:2px solid var(--accent)}</code> 和 <code>.kicker::before</code> 那条短线就是，<strong>克制且系统</strong>。还能用的一处：把 <code>.sechead</code> 的墨色下边线在暗区块里换成 <code>--accent-500</code> 一小段（而不是通条），试试再看。</li>
+      <li><strong>装饰背景（§8.3）</strong>：你的 hero 网格纹（52px 重复线）正是 §8.3.2 的重复图案，对比度压得很低，正确。若要用渐变：两个色相<strong>相差不超过 30°</strong>（§8.3.1），否则读成两种颜色在打架。</li>
+      <li><strong>超常发挥默认样式（§8.1）</strong>：项目符号换图标、引号放大变色、自定义复选框。你的 <code>ul.sys</code>（三节苗/五节苗结构表）是候选——给每行前加一个 6px 的强调色小方块，一行代码的事，试试。</li>
+    </ul>
+  </div>
+
+  <h2><span class="secno">§ 4</span>别忽视空状态；少用边框（§8.4–§8.5）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §8.4 / §8.5</div>
+    <p>空状态是用户和新功能的第一次接触——给它插画/大字和突出的行动号召，把没用的标签页和筛选器先藏起来。</p>
+    <p>区隔元素，边框不是唯一解，而且边框多了显得拥挤。替代：阴影 / 两种背景色 / 拉开间距。</p>
+  </div>
+
+  <p>同一个三行列表，四种区隔——切换感受「边框的重量」：</p>
+
+  <div class="demo">
+    <div class="demo-toolbar" role="group" aria-label="边框替代演示">
+      <button class="chip" data-set="border" aria-pressed="true">边框（现状感）</button>
+      <button class="chip" data-set="shadow" aria-pressed="false">用阴影</button>
+      <button class="chip" data-set="spacing" aria-pressed="false">用间距</button>
+      <span class="hint">同一个列表 · 三种区隔</span>
+    </div>
+    <div class="demo-stage" id="pdemo" data-sep="border" style="background:var(--paper-2);">
+      <div class="sep-demo">
+        <div class="row"><b>三节苗</b>第一系统 · 3 根 · 管跨度</div>
+        <div class="row"><b>五节苗</b>第二系统 · 5 根 · 别住</div>
+        <div class="row"><b>牛头</b>横向主梁 · 2 座 · 落岸</div>
+      </div>
+    </div>
+    <div class="demo-note" id="p-note">通体描边：清楚，但线条多，视觉上「吵」了一度——档案风可接受，但要知道代价。</div>
+  </div>
+
+  <div class="prose">
+    <p>说句公道话：你页面的细线是<strong>系统性</strong>的（统一 1px + <code>--line</code> 色，贯穿全页的图录气质），这属于「刻意的风格决定」，不是 §8.5 针对的「哪里不顺手就加条线」。但值得做个实验：像 <code>.meta</code> 那种上下双线的元信息条，换成「拉开间距 + <code>--paper-2</code> 底」后，页面可能反而更透气——试了再决定留哪版。</p>
+  </div>
+
+  <h2><span class="secno">§ 5</span>眼力自测</h2>
+  <p class="prose" style="color:var(--muted);font-size:14px;">不看上文，凭记忆答。</p>
+
+  <div class="quiz" id="quiz">
+
+    <div class="q" data-answer="0">
+      <p class="q-text"><span class="q-no">Q1</span>文字放在图片上怎么都看不清，根子通常在？</p>
+      <button class="opt">图片明暗跨度太大</button>
+      <button class="opt">文字颜色选得太怪</button>
+      <button class="opt">文字字号不够大</button>
+      <button class="opt">文字字重不够粗</button>
+      <div class="explain"><b>图片动态范围太大（§7.2.1）。</b>白字暗处清楚亮处消失，深字反之。药方由粗到细：蒙版 → 降对比 → 着色 → 文字光晕（大模糊、零偏移）。</div>
+    </div>
+
+    <div class="q" data-answer="1">
+      <p class="q-text"><span class="q-no">Q2</span>16–24px 画的小图标要在落地页放大用，最好？</p>
+      <button class="opt">直接放大三倍用</button>
+      <button class="opt">装进带底色的框</button>
+      <button class="opt">干脆换一张照片</button>
+      <button class="opt">加一圈描边压重</button>
+      <div class="explain"><b>装进带底色的形状（§7.3.1）。</b>矢量放大不糊，但小尺寸画的细节撑不起大尺寸，「笨重感」是结构性缺陷。给形状一个底色，图标接近原生尺寸，空间却被占满了。</div>
+    </div>
+
+    <div class="q" data-answer="3">
+      <p class="q-text"><span class="q-no">Q3</span>全尺寸截图缩到 70% 塞进小空间，后果是？</p>
+      <button class="opt">文件体积变大</button>
+      <button class="opt">颜色会失真</button>
+      <button class="opt">布局被撑坏</button>
+      <button class="opt">字小到看不清</button>
+      <div class="explain"><b>16px 的字变 4px（§7.3.2）。</b>读者会凑到屏幕前辨认。解法：更小屏幕尺寸下重截、只截局部、或画去掉细节的简化版。</div>
+    </div>
+
+    <div class="q" data-answer="2">
+      <p class="q-text"><span class="q-no">Q4</span>相邻元素已经用了不同背景色，边框怎么办？</p>
+      <button class="opt">双保险再加一层</button>
+      <button class="opt">换成更粗的边框</button>
+      <button class="opt">试着把边框去掉</button>
+      <button class="opt">把背景色差拉大</button>
+      <div class="explain"><b>试着去掉（§8.5.2）。</b>背景色差通常已经足够区隔，边框是多余的第四条线。区隔的四件工具按轻重排：间距 &lt; 背景色 &lt; 阴影 &lt; 边框，从轻的开始试。</div>
+    </div>
+
+  </div>
+
+  <h2><span class="secno">§ 6</span>实操：给「档案」补最后 10%（15 分钟）</h2>
+
+  <div class="exercise">
+    <div class="ex-label">HOMEWORK · index.html + prototype/</div>
+    <h3>一处渲染、一处状态、一处减法</h3>
+    <div class="ex-meta">这课动手少、检查多——打磨课的正确姿势。</div>
+    <ol>
+      <li><strong>重渲染截图（§7.3.2）</strong>：检查 <code>arch.png</code>/<code>build.png</code> 里有没有小于 12px 的文字；有，就调高渲染分辨率重出 2x 图，或渲染时隐藏 HUD。</li>
+      <li><strong>空状态巡检（§8.4）</strong>：打开 <code>prototype/index.html</code>，找出加载时、资源缺失时的画面长什么样。若是一瞬间的空白/白屏，加一个最简的「编梁中…」文字态——不用插画，先有意识。</li>
+      <li><strong>超常发挥一处（§8.1）</strong>：<code>ul.sys</code> 每行加 <code>li::before</code>，一个 6px 见方的 <code>--accent-500</code> 小方块。</li>
+      <li><strong>减法实验（§8.5）</strong>：把 <code>.meta</code> 的上下边框暂时注释掉，换成 <code>background:var(--paper-2)</code> + 上下各 <code>--s4</code> 间距，前后截图对比。留你更喜欢的那版。</li>
+      <li>回对话告诉我：减法实验你留了哪版，为什么。</li>
+    </ol>
+    <details>
+      <summary>卡住了再看 · 提示</summary>
+      <p>① li::before 记得配合 li 的 flex 布局和 align-items:center，否则小方块会飘。② 重渲染时如果用了 .shot 的 img 裁切（object-fit:cover），2x 图源清晰度提升最明显。③ 空状态这步如果原型页加载很快，就跳过——真实的「第一接触」才是空状态的战场，别为了作业造场景。</p>
+    </details>
+  </div>
+
+  <div class="ask">
+    <b>随时问我。</b>下一课第 1 章「从零开始」——全书开篇放在课程末尾讲是有意的：现在你手里已经有颜色、间距、字号三套系统，正好学怎么在新作品立项时就用上它们（灰度先行、限制选择、选个性）。说「下一课」继续。
+  </div>
+
+  <footer class="lesson-end">
+    <a href="../source/07-图片的运用.md">第 7 章原文</a>
+    <a href="../source/08-收尾打磨.md">第 8 章原文</a>
+    <a href="../lessons/0006-depth.html">上一课</a>
+    <a href="../lessons/0008-starting-out.html">下一课 · 从零开始</a>
+  </footer>
+
+</article>
+
+<script>
+  // 边框替代演示
+  var pdemo = document.getElementById('pdemo');
+  var pnote = document.getElementById('p-note');
+  var pnotes = {
+    border:  '通体描边：清楚，但线条多，视觉上「吵」了一度——档案风可接受，但要知道代价。',
+    shadow:  '用阴影：轮廓还在，线条消失，卡片之间的「轻」回来了（§8.5.1）。注意阴影配底色不同的卡片效果最好。',
+    spacing: '用间距：什么元素都不加，24px 的空隙自己说了「这两条不是一伙的」（§8.5.3）——最安静的一种区隔。'
+  };
+  document.querySelectorAll('.demo-toolbar .chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.demo-toolbar .chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      chip.setAttribute('aria-pressed', 'true');
+      pdemo.dataset.sep = chip.dataset.set;
+      pnote.textContent = pnotes[chip.dataset.set];
+    });
+  });
+
+  // 测验
+  document.querySelectorAll('#quiz .q').forEach(function (q) {
+    var answer = parseInt(q.dataset.answer, 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function (opt, i) {
+      opt.addEventListener('click', function () {
+        opts.forEach(function (o) { o.disabled = true; });
+        opts[answer].classList.add('correct');
+        if (i !== answer) opt.classList.add('wrong');
+        explain.classList.add('show');
+      });
+    });
+  });
+</script>
+</body>
+</html>

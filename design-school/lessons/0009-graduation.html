@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 9 课 · 毕业 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  .grad-list { list-style: none; padding: 0; margin: 16px 0 0; }
+  .grad-list li {
+    display: grid; grid-template-columns: 54px 1fr auto; gap: 14px; align-items: baseline;
+    padding: 13px 4px; border-bottom: 1px solid var(--line); font-size: 14.5px; color: var(--ink-2);
+  }
+  .grad-list .g-no { font-family: var(--serif); color: var(--accent); font-size: 14px; letter-spacing: .08em; }
+  .grad-list .g-done { font-size: 11px; letter-spacing: .14em; color: var(--good); }
+  .grad-list .g-todo { font-size: 11px; letter-spacing: .14em; color: var(--muted); }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">REFACTORING UI · 设计课 <span class="no">第 9 课 / 毕业</span></div>
+    <h1 class="lesson-title">毕业：审计、发布、持续进阶</h1>
+    <p class="lede">九章走完，最后一课做三件事：<strong>一场跨全部章节的综合测验</strong>、<strong>给自己两个页面做一次完整的分级审计</strong>、然后把作品<strong>发出去接受真实世界的检验</strong>。学设计最后的 20% 只能来自真实反馈。</p>
+    <div class="lesson-meta">
+      <span>约 40 分钟（可拆两次）</span>
+      <span>出处：第 9 章「持续进阶」+ 全课程</span>
+      <span>工具：refactoring-ui 技能 · 总速查表</span>
+    </div>
+  </header>
+
+  <h2><span class="secno">§ 1</span>先清点家底</h2>
+
+  <ul class="grad-list">
+    <li><span class="g-no">CH 2</span><span>视觉层级：三色二字重 · 彩底手挑色 · 弱化来强调 · 标签阶梯 · 按钮金字塔</span><span class="g-done">已学</span></li>
+    <li><span class="g-no">CH 3</span><span>布局间距：留白减法 · 间距九档 · 组间＞组内 · max-width 思维</span><span class="g-done">已学</span></li>
+    <li><span class="g-no">CH 4</span><span>文字设计：字号九档 · 行长 45–75 · 行高配平 · 字距两规则</span><span class="g-done">已学</span></li>
+    <li><span class="g-no">CH 5</span><span>色彩运用：HSL 思维 · 九档色阶 · 灰的冷暖 · 对比度 4.5:1</span><span class="g-done">已学</span></li>
+    <li><span class="g-no">CH 6</span><span>营造层次：光从上来 · 五档阴影 · 双层影 · 扁平层次</span><span class="g-done">已学</span></li>
+    <li><span class="g-no">CH 7/8</span><span>图片与打磨：图上文字 · 图标尺寸 · 空状态 · 少用边框</span><span class="g-done">已学</span></li>
+    <li><span class="g-no">CH 1</span><span>从零开始：功能先行 · 灰度先行 · 个性四要素 · 12 项体系</span><span class="g-done">已学</span></li>
+    <li><span class="g-no">HOME</span><span>八次实操：修 10px 小字 · 拆双主按钮 · 间距宪法 · 字号宪法 · 印章红色阶 · 双层阴影 · 边框减法 · 设计宪法</span><span class="g-todo">完成了吗？</span></li>
+  </ul>
+
+  <div class="prose" style="margin-top:14px;">
+    <p>如果「作业」一栏有没做的，不用回头补——直接带着毕业项目的审计去补：审计会指出哪里还欠账，比按顺序重做高效。</p>
+  </div>
+
+  <h2><span class="secno">§ 2</span>综合测验：六章混着考</h2>
+  <p class="prose" style="color:var(--muted);font-size:14px;">这是全书最后的机会锻炼「存储强度」——不同章节的规则混在一起，比按章重考难得多，也记得牢得多。</p>
+
+  <div class="quiz" id="quiz">
+
+    <div class="q" data-answer="1">
+      <p class="q-text"><span class="q-no">Q1</span>界面文字颜色的数量上限（层级配方）是？</p>
+      <button class="opt">两种</button>
+      <button class="opt">三种</button>
+      <button class="opt">四种</button>
+      <button class="opt">五种</button>
+      <div class="explain"><b>三种（§2.2.a）。</b>深主、灰次、浅辅——你项目里的 --ink / --ink-2 / --muted。字重同理两档（400/500 + 600/700）。</div>
+    </div>
+
+    <div class="q" data-answer="3">
+      <p class="q-text"><span class="q-no">Q2</span>表单的组间距离和组内距离，应该？</p>
+      <button class="opt">组内更大</button>
+      <button class="opt">两者相等</button>
+      <button class="opt">随意但统一</button>
+      <button class="opt">组间更大</button>
+      <div class="explain"><b>组间 &gt; 组内（§3.6）。</b>靠邻近性分组时元素属于更近的一组；表单、标题、列表、横向组合四个位置都要查。</div>
+    </div>
+
+    <div class="q" data-answer="2">
+      <p class="q-text"><span class="q-no">Q3</span>同样的字号，列更宽时行高该？</p>
+      <button class="opt">收紧一点</button>
+      <button class="opt">保持不变</button>
+      <button class="opt">放大一点</button>
+      <button class="opt">直接清零</button>
+      <div class="explain"><b>放大（§4.5.1）。</b>行高与行长成正比（1.5 → 2），与字号成反比（大标题可到 1）。两个因素同时起作用，按语境配平。</div>
+    </div>
+
+    <div class="q" data-answer="1">
+      <p class="q-text"><span class="q-no">Q4</span>--muted 在纸底上实测 3.50:1，正确的修法是？</p>
+      <button class="opt">全部换成白色</button>
+      <button class="opt">换更深的暖灰</button>
+      <button class="opt">把字加粗就行</button>
+      <button class="opt">维持现状即可</button>
+      <div class="explain"><b>换更深的暖灰或升档（§5.6）。</b>普通文字要 4.5:1。注意保住暖色相和两端饱和度补偿（§5.5.1），别换成中性灰——灰阶温度要一贯。</div>
+    </div>
+
+    <div class="q" data-answer="3">
+      <p class="q-text"><span class="q-no">Q5</span>按钮被按下的一瞬间，阴影该？</p>
+      <button class="opt">升一档更强</button>
+      <button class="opt">保持不动</button>
+      <button class="opt">换成彩色的</button>
+      <button class="opt">降档或清零</button>
+      <div class="explain"><b>降档或清零（§6.2.2）。</b>按下 = 元素被按进页面，z 轴下沉。阴影表达的是 z 位置，不是装饰。</div>
+    </div>
+
+    <div class="q" data-answer="2">
+      <p class="q-text"><span class="q-no">Q6</span>想在两个元素之间做区隔，先用哪个工具？</p>
+      <button class="opt">最粗的边框</button>
+      <button class="opt">先加个背景色</button>
+      <button class="opt">从最轻的间距试</button>
+      <button class="opt">直接上大阴影</button>
+      <div class="explain"><b>间距（§8.5.3）。</b>区隔工具从轻到重：间距 &lt; 背景色差 &lt; 阴影 &lt; 边框。从轻的试起，边框是最后手段。</div>
+    </div>
+
+  </div>
+
+  <h2><span class="secno">§ 3</span>毕业项目：一次完整的分级审计</h2>
+
+  <div class="exercise">
+    <div class="ex-label">CAPSTONE · index.html + prototype/index.html</div>
+    <h3>用 Workflow D 审自己的作品，修完 P0，然后发布</h3>
+    <div class="ex-meta">这是整门课的「期末考」——也是作品上台阶前最后一道工序。</div>
+    <ol>
+      <li><strong>审计</strong>：回对话说「<b>帮我审一下 index.html</b>」（原型页同理）。我会按层级 → 间距 → 文字 → 色彩 → 深度 → 图片 → 打磨的固定顺序扫一遍，产出 P0/P1/P2 分级报告。</li>
+      <li><strong>修复</strong>：P0（层级塌了/文字不可读/对比度不及格）全部修掉；P1 择要修；P2 记录即可。每处修复引用规则编号。</li>
+      <li><strong>发布</strong>：部署后把链接发到 <a href="https://www.v2ex.com/go/create" target="_blank" rel="noopener">V2EX 分享创造</a>，或任何你习惯的设计社区——收三条真实反馈，胜过十遍自查。</li>
+      <li><strong>持续进阶（§9）</strong>：每周挑一个你喜欢的设计，问「他做了什么我根本想不到的事」；每月挑一个界面<strong>不偷开发者工具重建</strong>一遍——你会在「为什么我的版本差一口气」里学到最多。</li>
+      <li>回对话贴出审计报告的 P0 清单和修复结果，我给你出结课评语。</li>
+    </ol>
+    <details>
+      <summary>审计前自查 · 六个最容易复发的点</summary>
+      <p>① 新加的说明文字是不是又用了 12px 以下或纯 --muted。② 新按钮是不是又加了第二个实心。③ 移动端断点里间距有没有同步归档。④ 新图标和文字的「重量平衡」（§2.7.1）。⑤ 新增颜色是不是先查过色阶里有没有能用的。⑥ 深色区块里新文字是不是手挑的同色相。</p>
+    </details>
+  </div>
+
+  <div class="ask">
+    <b>课程档案都在 design-school/ 里</b>：九课、总速查表、全书中译原文、你的教学档案（MISSION/NOTES/RESOURCES）。以后任何时候——新作品立项、想审页面、卡在某个具体样式——直接在对话里说，我按这套体系陪你做。<b>课程毕业，设计不毕业。</b>
+  </div>
+
+  <footer class="lesson-end">
+    <a href="../source/09-持续进阶.md">本章原文</a>
+    <a href="../reference/all-chapters-cheatsheet.html">全章总速查表</a>
+    <a href="../lessons/0008-starting-out.html">上一课</a>
+    <a href="../index.html">课程目录</a>
+  </footer>
+
+</article>
+
+<script>
+  document.querySelectorAll('#quiz .q').forEach(function (q) {
+    var answer = parseInt(q.dataset.answer, 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function (opt, i) {
+      opt.addEventListener('click', function () {
+        opts.forEach(function (o) { o.disabled = true; });
+        opts[answer].classList.add('correct');
+        if (i !== answer) opt.classList.add('wrong');
+        explain.classList.add('show');
+      });
+    });
+  });
+</script>
+</body>
+</html>

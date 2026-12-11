@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 2 课 · 彩底文字、标签与按钮金字塔 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  /* ---- 本课专属：彩底文字试衣间（背景用你项目的 --dark） ---- */
+  .banner {
+    max-width: 520px;
+    margin: 0 auto;
+    background: #17130f; /* 你的 --dark */
+    border-radius: 3px;
+    padding: 26px 26px 22px;
+  }
+  .banner .b-title { font-family: var(--serif); font-size: 19px; font-weight: 600; color: #f4e9d6; }
+  .banner .b-cap   { margin-top: 8px; font-size: 14px; line-height: 1.8; transition: color .25s; }
+
+  [data-cap="grey"]    .b-cap { color: #8a8a8a; }              /* 中性灰：脏 */
+  [data-cap="alpha"]   .b-cap { color: rgba(255,255,255,.45); }/* 白+透明度：闷 */
+  [data-cap="picked"]  .b-cap { color: #b8a892; }              /* 手挑同色相：你项目在用的 */
+
+  /* ---- 本课专属：按钮金字塔对比 ---- */
+  .btnrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .demo-btn {
+    font-family: var(--sans); font-size: 13px; letter-spacing: .06em;
+    padding: 9px 16px; border-radius: 2px; cursor: default;
+    border: 1px solid transparent; transition: .15s;
+  }
+  .demo-btn.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .demo-btn.outline { background: transparent; color: var(--ink-2); border-color: var(--faint); }
+  .demo-btn.linklike { background: transparent; color: var(--muted); border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+  .demo-btn.loud-danger { background: #b03024; color: #fff; border-color: #b03024; font-weight: 600; }
+  .demo-btn.quiet-danger { background: transparent; color: #a04437; border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">REFACTORING UI · 设计课 <span class="no">第 2 课 / 共 9 章</span></div>
+    <h1 class="lesson-title">彩底文字、标签与按钮金字塔</h1>
+    <p class="lede">第 1 课的层级旋钮是<strong>字号、字重、颜色</strong>。这一课处理三个旋钮失灵的场景：<strong>彩色背景上的文字</strong>（§2.3）、<strong>标签：值</strong>（§2.5）、<strong>一排按钮</strong>（§2.8）——它们的层级不靠颜色深浅，靠别的。</p>
+    <div class="lesson-meta">
+      <span>约 15 分钟</span>
+      <span>出处：第 2 章下半</span>
+      <span>规则编号：§2.3 / §2.5 / §2.8</span>
+    </div>
+  </header>
+
+  <h2><span class="secno">§ 1</span>彩底上的文字，别用灰（§2.3）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §2.3</div>
+    <p>彩色背景上的次要文字：基于背景的色相，手动挑一个新颜色。</p>
+    <p>灰色显脏；白色降不透明度发闷、像禁用，放在图片上还会透底。</p>
+  </div>
+
+  <div class="prose">
+    <p>这是全章被误诊最多的一条。白底上的灰字为什么好用？<strong>不是因为它是灰的，是因为它离背景更近了</strong>——白底上「变灰」和「靠近背景」碰巧是同一个方向，把真正的机制藏住了。换到深色或彩色背景上，「变灰」和「靠近背景」就分家了：灰色在色相上反而<em>远离</em>背景，于是显得脏。</p>
+    <p>配方（HSL 就是干这个的）：<strong>固定色相 H，只调饱和度 S 和明度 L</strong>，调到对比度合适为止。试试下面三档——背景就是你项目的 <code>--dark</code>（#17130f，暖黑）：</p>
+  </div>
+
+  <div class="demo">
+    <div class="demo-toolbar" role="group" aria-label="彩底文字试衣间">
+      <button class="chip" data-set="grey" aria-pressed="false">中性灰</button>
+      <button class="chip" data-set="alpha" aria-pressed="false">白 + 45% 透明度</button>
+      <button class="chip" data-set="picked" aria-pressed="true">手挑同色相</button>
+      <span class="hint">背景 = 你的 #17130f</span>
+    </div>
+    <div class="demo-stage" id="banner-demo" data-cap="picked" style="background:#241e17;">
+      <div class="banner">
+        <div class="b-title">三节苗三根，五节苗五根</div>
+        <div class="b-cap">两套系统在节点上一上一下地错开，牛头横向咬住两端。桥面压上去，节点只会更紧。</div>
+      </div>
+    </div>
+    <div class="demo-note" id="banner-note">手挑的 #b8a892 和你的 .dark 区块正在用的文字色完全一致——你已经凭直觉做对了，现在你知道它为什么对。</div>
+  </div>
+
+  <div class="prose">
+    <p>第三档 <code>#b8a892</code> 不是我编的——<strong>它就是你 <code>index.html</code> 里 <code>.dark .structcopy p</code> 的文字色</strong>。暖黑底配暖沙色，色相同族，所以读起来「高级」；中性灰在同位置只会读成「没调色」。以后凡是彩底上的次要文字，都按这个思路手挑，别抓现成的灰。</p>
+    <p>附带一条（§2.3.a）：白色文字加透明度的额外风险是<em>背景会透过字</em>。纯色底只是发闷，压在图片和纹理上就是灾难——你的 hero 图上有文字覆盖，记住这条。</p>
+  </div>
+
+  <h2><span class="secno">§ 2</span>标签是万不得已的选择（§2.5）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §2.5</div>
+    <p>展示数据时，别默认「标签：值」。先试着去掉标签，再试着把它并进值，都不行才保留它——但把它降级为次要内容。</p>
+    <p>「标签：值」给两半同等分量，等于格式层面就禁止了层级。（说的是展示数据；表单输入框的无障碍标签不受此限。）</p>
+  </div>
+
+  <div class="prose">
+    <p>五级阶梯，从上往下优先选：</p>
+    <ol style="color:var(--ink-2);padding-left:24px;">
+      <li style="margin-bottom:8px;"><strong>格式自明（§2.5.1）</strong>：<code>janedoe@example.com</code> 不用写「邮箱」，<code>$19.99</code> 不用写「价格」。</li>
+      <li style="margin-bottom:8px;"><strong>上下文自明（§2.5.1）</strong>：人名下面的 “Customer Support” 不用写「部门」。</li>
+      <li style="margin-bottom:8px;"><strong>并进值（§2.5.2）</strong>：「库存：12」→「<b>只剩 12 件</b>」；「卧室：3」→「<b>3 间卧室</b>」。一个短语一次样式决策，数字还能在短语里加粗。</li>
+      <li style="margin-bottom:8px;"><strong>留标签但降级（§2.5.3）</strong>：仪表盘这类要快速扫读的场景，标签调小、降对比度、减字重——值才是主角。<strong>你的 <code>.stats</code> 和 <code>.datagrid</code> 就是标准答案</strong>：<code>&lt;b&gt;51.87&lt;span&gt;m&lt;/span&gt;&lt;/b&gt;&lt;small&gt;全长&lt;/small&gt;</code>。</li>
+      <li><strong>查询页才反转（§2.5.4）</strong>：用户在<em>找</em>标签时（技术规格表），标签用深色、值稍浅——差距只差一档。</li>
+    </ol>
+  </div>
+
+  <div class="goodbad">
+    <div class="panel bad">
+      <div class="panel-head"><i></i>数据库思维 · 全员平等</div>
+      <div class="panel-body" style="font-size:14px;color:var(--ink-2);line-height:2.1;">
+        净跨：29 米<br>全长：51.87 米<br>廊屋：20 间<br>铁钉：0 颗
+      </div>
+    </div>
+    <div class="panel good">
+      <div class="panel-head"><i></i>层级思维 · 标签降级</div>
+      <div class="panel-body" style="line-height:2.1;">
+        <b style="font-family:var(--serif);font-size:22px;color:var(--ink);">29<span style="font-size:12px;color:var(--muted);font-family:var(--sans);margin-left:2px;">米</span></b><span style="font-size:12px;color:var(--muted);letter-spacing:.1em;margin-left:8px;">净跨</span><br>
+        <b style="font-family:var(--serif);font-size:22px;color:var(--ink);">51.87<span style="font-size:12px;color:var(--muted);font-family:var(--sans);margin-left:2px;">米</span></b><span style="font-size:12px;color:var(--muted);letter-spacing:.1em;margin-left:8px;">全长</span><br>
+        <span style="font-size:13.5px;color:var(--ink-2);">桥屋二十间，铁钉 0 颗</span>
+      </div>
+    </div>
+  </div>
+
+  <h2><span class="secno">§ 3</span>按钮金字塔（§2.8）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §2.8</div>
+    <p>按钮按重要度排座次，不按语义。一页只有一个主操作：实心高对比；次要：描边；第三级：链接样式。</p>
+    <p>破坏性 ≠ 又大又红。大红色留给确认那一步——那里它才是主操作。</p>
+  </div>
+
+  <div class="prose">
+    <p>三级之间的差别必须是<strong>种类的差别</strong>（实心 → 描边 → 链接），不是深浅的差别——三个实心按钮调三种饱和度，眼睛分不出座次（§2.8.a）。</p>
+  </div>
+
+  <div class="goodbad">
+    <div class="panel bad">
+      <div class="panel-head"><i></i>按语义发样式 · 四个都喊</div>
+      <div class="panel-body">
+        <div class="btnrow">
+          <span class="demo-btn solid">进入造桥</span>
+          <span class="demo-btn solid">直接看结构</span>
+          <span class="demo-btn loud-danger">删除模型</span>
+          <span class="demo-btn solid">保存</span>
+        </div>
+      </div>
+    </div>
+    <div class="panel good">
+      <div class="panel-head"><i></i>按层级排座次 · 一页一个主操作</div>
+      <div class="panel-body">
+        <div class="btnrow">
+          <span class="demo-btn solid">进入造桥</span>
+          <span class="demo-btn outline">直接看结构</span>
+          <span class="demo-btn quiet-danger">删除模型</span>
+          <span class="demo-btn linklike">保存</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p>现在审你自己的页面。数一数 <code>index.html</code> 同屏可见的「实心深色按钮」：<strong>header 的「进入造桥」和 hero 图上的「开始造桥」同时实打实地喊</strong>。按 §2.8 的步骤，先回答：这个页面的主操作是哪个？（答案只有一个：开始造桥——它是整个作品的入口。）然后让样式服从层级，实操里动手。</p>
+  </div>
+
+  <h2><span class="secno">§ 4</span>眼力自测</h2>
+  <p class="prose" style="color:var(--muted);font-size:14px;">不看上文，凭记忆答。答完看解析里的规则编号，回速查表对照。</p>
+
+  <div class="quiz" id="quiz">
+
+    <div class="q" data-answer="1">
+      <p class="q-text"><span class="q-no">Q1</span>在彩色背景上把白色文字降低不透明度，问题出在哪？</p>
+      <button class="opt">文字对比度会升高</button>
+      <button class="opt">文字发闷像被禁用</button>
+      <button class="opt">文字会变得更醒目</button>
+      <button class="opt">文字的色相会偏移</button>
+      <div class="explain"><b>发闷、发白、像禁用（§2.3.a）。</b>半透明白还会让背景透过字——压在图片上时易读性直接崩掉。正确做法：手挑一个不透明的同色相颜色。</div>
+    </div>
+
+    <div class="q" data-answer="2">
+      <p class="q-text"><span class="q-no">Q2</span>「库存：12 件」按书里的优先写法是？</p>
+      <button class="opt">库存剩余量：12</button>
+      <button class="opt">剩余库存有 12</button>
+      <button class="opt">只剩 12 件了</button>
+      <button class="opt">12 是库存数量</button>
+      <div class="explain"><b>并进值（§2.5.2）。</b>一个短语一次样式决策，数字可以在短语里单独加粗。「标签：值」把两半锁成同等分量，层级从格式上就不可能成立。</div>
+    </div>
+
+    <div class="q" data-answer="0">
+      <p class="q-text"><span class="q-no">Q3</span>哪种页面应该强调标签而不是数据？</p>
+      <button class="opt">技术规格查询页</button>
+      <button class="opt">营销落地页</button>
+      <button class="opt">图片画廊页</button>
+      <button class="opt">个人主页</button>
+      <div class="explain"><b>用户在找标签的页面（§2.5.4）。</b>查手机尺寸的人扫视的是「厚度」这个词，不是「7.6mm」——他还没见过值，值不是可扫视的目标。但值别弱化太狠，差距一档就够。</div>
+    </div>
+
+    <div class="q" data-answer="3">
+      <p class="q-text"><span class="q-no">Q4</span>列表页上的「删除项目」操作，正确处理是？</p>
+      <button class="opt">直接做成大红实心钮</button>
+      <button class="opt">做成红色描边加大号</button>
+      <button class="opt">平时隐藏用时再显示</button>
+      <button class="opt">平时按链接样式呈现</button>
+      <div class="explain"><b>按它的座次处理（§2.8.1）。</b>严重性 ≠ 突出程度。列表页上删除通常是第三级——链接样式；确认弹窗里它才是主操作，大红实心用在那一步。</div>
+    </div>
+
+  </div>
+
+  <h2><span class="secno">§ 5</span>实操：让按钮金字塔和彩底规则落进项目（15 分钟）</h2>
+
+  <div class="exercise">
+    <div class="ex-label">HOMEWORK · index.html + prototype/index.html</div>
+    <h3>一页一个主操作 + 排查透底文字</h3>
+    <div class="ex-meta">继续用第 1 课的「前后截图」法。这次动两个文件。</div>
+    <ol>
+      <li><strong>拆掉多余的实心按钮</strong>：把 header 里的 <code>.btn topbtn</code>（进入造桥）改成 <code>.btn ghost</code>——hero 的「开始造桥」升为唯一主操作。结尾 <code>.endcta</code> 里同理：主按钮只留「进入造桥」。</li>
+      <li><strong>排查原型页</strong>：在 <code>prototype/index.html</code> 里搜 <code>rgba(255</code> 和 <code>opacity</code>，凡是<em>文字</em>用「白 + 透明度」写在深色 HUD 或覆盖层上的，换成手挑的不透明暖色（同族参照：#b8a892 / #cbbaa2）。叠加层（scrim）本身的透明度不用动——那是另一种用途。</li>
+      <li><strong>把正确示范变成规范</strong>：在 <code>.dark</code> 的 CSS 旁边加一行注释：<code>/* 彩底次要文字：手挑同色相（§2.3），禁用中性灰与白+透明度 */</code>。</li>
+      <li><strong>找一处「标签：值」练合并</strong>：在「制作」区块或 <code>.note</code> 里找一条，试着把标签并进值（如「单文件，无构建，本地可开」这类），对比合并前后的扫读感。</li>
+      <li>回对话告诉我：原型页里搜到几处透底文字？改完的 HUD 是否比之前「清楚但不吵」？</li>
+    </ol>
+    <details>
+      <summary>卡住了再看 · 提示</summary>
+      <p>① 手挑颜色别凭感觉漂：固定 H（你的暖黑 H≈35°），L 从背景往上抬 20–30 个百分点，S 略降——出来的颜色天然同族。② 改 header 按钮后如果觉得 header 右侧太空，那是对的感觉——弱化本来就会留出安静，别急着加东西回来。</p>
+    </details>
+  </div>
+
+  <div class="ask">
+    <b>随时问我。</b>另外，你让我装的 refactoring-ui 技能已经装好了——它带着 151 条编号规则和三个配色/对比度脚本。从现在起，你回对话里说「帮我审一下这个页面」，我就能按 §2.1→§2.8 的固定顺序给你出一份分级审计报告。下一课进入第 3 章「布局与间距」：从留白开始，而不是从元素开始——说「下一课」就开始。
+  </div>
+
+  <footer class="lesson-end">
+    <a href="../source/02-层级就是一切.md">本章原文（中译全文）</a>
+    <a href="../reference/hierarchy-cheatsheet.html">层级速查表</a>
+    <a href="../lessons/0001-visual-hierarchy.html">上一课</a>
+    <a href="../lessons/0003-layout-spacing.html">下一课 · 布局与间距</a>
+  </footer>
+
+</article>
+
+<script>
+  // 彩底文字试衣间
+  var banner = document.getElementById('banner-demo');
+  var bnote = document.getElementById('banner-note');
+  var bnotes = {
+    grey:   '中性灰 #8a8a8a：色相远离暖黑背景，文字显得「脏」，像没调过色。',
+    alpha:  '白 + 45% 透明度：对比度是降了，但文字发闷发白，像被禁用——这就是 §2.3.a 点名的第二个坑。',
+    picked: '手挑的 #b8a892 和你的 .dark 区块正在用的文字色完全一致——你已经凭直觉做对了，现在你知道它为什么对。'
+  };
+  document.querySelectorAll('.demo-toolbar .chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.demo-toolbar .chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      chip.setAttribute('aria-pressed', 'true');
+      banner.dataset.cap = chip.dataset.set;
+      bnote.textContent = bnotes[chip.dataset.set];
+    });
+  });
+
+  // 测验：点击即判分
+  document.querySelectorAll('#quiz .q').forEach(function (q) {
+    var answer = parseInt(q.dataset.answer, 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function (opt, i) {
+      opt.addEventListener('click', function () {
+        opts.forEach(function (o) { o.disabled = true; });
+        opts[answer].classList.add('correct');
+        if (i !== answer) opt.classList.add('wrong');
+        explain.classList.add('show');
+      });
+    });
+  });
+</script>
+</body>
+</html>

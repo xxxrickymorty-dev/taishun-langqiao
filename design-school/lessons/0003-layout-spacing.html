@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 3 课 · 布局与间距 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  /* ---- 本课专属：间距模糊感演示 ---- */
+  .form-demo { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; }
+  .form-demo .fg { display: flex; flex-direction: column; }
+  .form-demo .flabel { font-size: 12.5px; letter-spacing: .08em; color: var(--muted); }
+  .form-demo .fvalue {
+    font-size: 14.5px; color: var(--ink);
+    background: var(--paper); border: 1px solid var(--line); border-radius: 2px;
+    padding: 8px 12px;
+  }
+  /* 模式一：组内 = 组间（模糊） */
+  [data-gap="equal"] .form-demo { gap: 14px; }
+  [data-gap="equal"] .fg { gap: 14px; }
+  /* 模式二：组间 > 组内（清晰） */
+  [data-gap="clear"] .form-demo { gap: 32px; }
+  [data-gap="clear"] .fg { gap: 8px; }
+  /* 模式三：用背景显式分组 */
+  [data-gap="boxed"] .form-demo { gap: 14px; }
+  [data-gap="boxed"] .fg { gap: 8px; padding: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 2px; }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">REFACTORING UI · 设计课 <span class="no">第 3 课 / 共 9 章</span></div>
+    <h1 class="lesson-title">布局与间距</h1>
+    <p class="lede">你的案例页大区块留白其实给得挺大方——这一课先告诉你<strong>为什么它成立</strong>，再给你两件武器：<strong>间距阶梯</strong>（告别 17 个随手写的 padding）和<strong>邻接规则</strong>（组间必须大于组内）。</p>
+    <div class="lesson-meta">
+      <span>约 15 分钟</span>
+      <span>出处：第 3 章「布局与间距」</span>
+      <span>规则编号：§3.1–§3.6</span>
+    </div>
+  </header>
+
+  <h2><span class="secno">§ 1</span>留白是减出来的，不是加出来的（§3.1）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §3.1 / §3.1.1</div>
+    <p>给每个元素比「感觉够用」更多的空间。先给到明显过多，再一级一级往回收。</p>
+    <p>为什么不能「挤了再加」？因为「加」停在不再难看的那一刻——而那离好看还远得很。</p>
+  </div>
+
+  <div class="prose">
+    <p>两个不同的停止规则，会收敛到两个不同的答案：「加法」在你不再觉得<em>难看</em>时就停手了；「减法」要到再删就<em>受伤</em>才停。同一个人、同一套眼光，结果差一大截。还有一个反直觉的补偿机制：单独看一个元素时觉得「稍微空了点」的间距，放进完整页面里往往<em>刚刚好</em>——孤立评审天然偏低，从高处起手正好纠偏。</p>
+    <p>注意 §3.1.2：紧凑不是罪。<em>刻意决定</em>的密度（监控仪表盘、数据表格）完全成立——但要说得出「这里为什么密」，答不出「就这么长出来的」，那就是 §3.1 的病。</p>
+  </div>
+
+  <h2><span class="secno">§ 2</span>建立间距阶梯（§3.2）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §3.2</div>
+    <p>每个间距和尺寸都从一套提前定好的阶梯里取。永远不要在两个随手编的数之间纠结。</p>
+    <p>检验一套阶梯是否可用：相邻两档差距 ≥ 25%。</p>
+  </div>
+
+  <div class="prose">
+    <p>为什么「一切取 4 的倍数」不算体系？因为<em>尺寸感知是比例的，不是绝对的</em>：小端 12px→16px 是 33% 的跃升，一眼可辨；大端 500px→520px 只有 4%，比前者弱<em>八倍</em>。线性阶梯在你最不需要选择的地方给了你一堆分不出来的选项。</p>
+  </div>
+
+  <div class="recipe">
+    <div class="recipe-label">配方 · 书中的阶梯（16px 基准）</div>
+    <table>
+      <tr><th>阶梯</th><td>4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96 · 128 · 192 · 256 · 384 · 512 · 640 · 768</td></tr>
+      <tr><th>用法</th><td>猜一个值 → 不够就升一级，通常正好；别计算，别一像素一像素抠</td></tr>
+      <tr><th>检验</th><td>任意相邻两档 ≥ 25%（4→8 是 100%，96→128 是 33%，全部达标）</td></tr>
+    </table>
+  </div>
+
+  <div class="prose">
+    <p>审一下你的 <code>index.html</code>：光 padding/margin/gap 里就出现了 <strong>9、10、11、13、14、18、20、22、26、28、30、34、38、62、92、96</strong>——十几个「单次性」数值。每个单独看都不算错，合在一起就是那种「说不出的不整齐」。这就是 §3.2 说的 <em>fails as</em>：样式表里住着 17px、23px、38px，组件之间微妙地不对齐，却找不到任何一处具体的错。</p>
+  </div>
+
+  <h2><span class="secno">§ 3</span>不必填满屏幕；栅格不是法律（§3.3–§3.4）</h2>
+
+  <div class="prose">
+    <p>四条压缩成一段，都是同一个思想——<strong>让内容决定宽度，别让容器决定</strong>：</p>
+    <ul style="color:var(--ink-2);padding-left:24px;line-height:2.1;">
+      <li><strong>§3.3 不必填满</strong>：内容只需要 600px 就用 600px；导航通栏不代表区块都要通栏。反过来也一样（§3.3.3）：别为了「不浪费」硬把东西塞小。</li>
+      <li><strong>§3.3.1 缩小画布</strong>：小东西难设计，就从 ~400px 的移动端画布起手，真实约束比意志力可靠。</li>
+      <li><strong>§3.4.1 不是所有元素都该弹性</strong>：侧边栏宽度是内容的函数，基本恒定——给它固定宽度，主内容弹剩下的。百分比宽度只该给<em>你想让它缩放</em>的东西。</li>
+      <li><strong>§3.4.2 用 max-width，别按断点分档</strong>：断点跳宽度的卡片会出现「窗口越小卡片越宽」的荒谬区间。最佳宽度定成 max-width，屏幕小于它才收缩，一句声明全程正确。</li>
+      <li><strong>§3.5 相对尺寸无法通用</strong>：大元素在小屏上要缩得比小元素<em>更快</em>（桌面 45px 标题 → 手机 20–24px，比例从 2.5× 变 1.5×）。别用 em 把关系写死。</li>
+    </ul>
+    <p>你的 <code>.wrap{ width:min(1180px, calc(100% - 56px)) }</code> 正是 max-width 思路的原生写法；<code>.copy p{max-width:480px}</code> 则是「区块内文字自己管自己的宽度」——两处都做对了。</p>
+  </div>
+
+  <h2><span class="secno">§ 4</span>组间必须大于组内（§3.6）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §3.6</div>
+    <p>凡是靠间距表达分组的，组<em>周围</em>的空间必须大于组<em>内部</em>的空间——差距要肉眼可辨。</p>
+    <p>没有边框和背景时，邻近性是唯一的分组信号，而邻近是相对的：哪边近归哪边。</p>
+  </div>
+
+  <p>亲手感受一下「模糊」是什么——同一个两字段表单，三种分组方式：</p>
+
+  <div class="demo">
+    <div class="demo-toolbar" role="group" aria-label="间距模糊感演示">
+      <button class="chip" data-set="equal" aria-pressed="false">组内 = 组间</button>
+      <button class="chip" data-set="clear" aria-pressed="true">组间 &gt; 组内</button>
+      <button class="chip" data-set="boxed" aria-pressed="false">用背景分组</button>
+      <span class="hint">同一个表单 · 三种分组</span>
+    </div>
+    <div class="demo-stage" id="gapdemo" data-gap="clear">
+      <div class="form-demo">
+        <div class="fg">
+          <span class="flabel">桥名</span>
+          <span class="fvalue">北涧桥 · 泰顺泗溪</span>
+        </div>
+        <div class="fg">
+          <span class="flabel">形制</span>
+          <span class="fvalue">编木拱 · 净跨 29 米</span>
+        </div>
+      </div>
+    </div>
+    <div class="demo-note" id="gap-note">组间 32px &gt; 组内 8px：哪行字属于哪组，不用想。</div>
+  </div>
+
+  <div class="prose">
+    <p>§3.6.a 说这个错在四个地方反复出现，挨个查：<strong>表单组</strong>（标签到输入框的距离 &lt; 组与组的距离）、<strong>区块标题</strong>（标题<em>上方</em>的空要大于<em>下方</em>，否则它会粘到上一节去）、<strong>列表</strong>（条目间距 = 行高时，两条目读成一条）、<strong>横向组合</strong>（工具栏里组间 &gt; 组内）。</p>
+    <p>你的页面有一处标准正例：<code>.sechead</code> 的 <code>margin-bottom:38px</code> 配 <code>.sec</code> 的 92px 上内边距——标题上方远大于下方，归属清清楚楚。38 这个值不在阶梯上，实操里你会顺手把它归位。</p>
+  </div>
+
+  <h2><span class="secno">§ 5</span>眼力自测</h2>
+  <p class="prose" style="color:var(--muted);font-size:14px;">不看上文，凭记忆答。</p>
+
+  <div class="quiz" id="quiz">
+
+    <div class="q" data-answer="1">
+      <p class="q-text"><span class="q-no">Q1</span>留白的正确工作方式是？</p>
+      <button class="opt">感觉挤了再加</button>
+      <button class="opt">从太多开始减</button>
+      <button class="opt">一次给足不动</button>
+      <button class="opt">参考竞品数值</button>
+      <div class="explain"><b>从太多开始减（§3.1.1）。</b>「加法」停在不再难看的一刻，「减法」停到再删就受伤——停止规则不同，收敛点不同，后者才是真正的最优。</div>
+    </div>
+
+    <div class="q" data-answer="2">
+      <p class="q-text"><span class="q-no">Q2</span>间距阶梯 4 / 8 / 12 / 16 / 24 / 32 / 48 的下一档是？</p>
+      <button class="opt">52</button>
+      <button class="opt">56</button>
+      <button class="opt">64</button>
+      <button class="opt">72</button>
+      <div class="explain"><b>64（§3.2.2）。</b>16 的倍数：48→64 涨 33%，仍满足相邻 ≥25% 的检验；52、56 和 48 差得太近，是「分不出来的选项」，回到老问题。</div>
+    </div>
+
+    <div class="q" data-answer="3">
+      <p class="q-text"><span class="q-no">Q3</span>「组间距离」和「组内距离」应该满足什么关系？</p>
+      <button class="opt">组内大于组间</button>
+      <button class="opt">两者必须相等</button>
+      <button class="opt">用边框代替间距</button>
+      <button class="opt">组间大于组内</button>
+      <div class="explain"><b>组间 &gt; 组内，且差距可辨（§3.6）。</b>靠邻近性分组时，元素属于离它更近的那组。表单、区块标题、列表、横向组合——四个地方挨个查（§3.6.a）。</div>
+    </div>
+
+    <div class="q" data-answer="0">
+      <p class="q-text"><span class="q-no">Q4</span>侧边栏这类宽度基本恒定的元素，应该？</p>
+      <button class="opt">按内容定固定宽</button>
+      <button class="opt">栅格里占三栏</button>
+      <button class="opt">用百分比伸缩</button>
+      <button class="opt">断点分档调整</button>
+      <div class="explain"><b>按内容定固定宽（§3.4.1）。</b>侧边栏的理想宽度是内容的函数，跟视口没关系。百分比宽度断言了一个不存在的比例关系：宽屏上白占地方，窄屏上挤到换行。</div>
+    </div>
+
+  </div>
+
+  <h2><span class="secno">§ 6</span>实操：给你的项目立一套间距宪法（15 分钟）</h2>
+
+  <div class="exercise">
+    <div class="ex-label">HOMEWORK · index.html</div>
+    <h3>十七个随手值，归编成九个阶梯位</h3>
+    <div class="ex-meta">这一步做完，你的 CSS 会第一次拥有「节奏」。</div>
+    <ol>
+      <li>在 <code>:root</code> 里定义：<code>--s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px; --s9:96px;</code></li>
+      <li>把全文件的间距值就近归位（拿不准就取视觉上更舒服的那档）：<code>92px→--s9</code>、<code>62px→--s8</code>、<code>38px/34px/30px→--s6</code> 或 <code>--s7</code>、<code>26px/28px→--s5</code> 或 <code>--s6</code>、<code>20px/22px/18px→--s4</code> 或 <code>--s5</code>、<code>13px/14px→--s3</code>、<code>10px/9px/11px→--s2</code> 或 <code>--s3</code>。</li>
+      <li>按 §3.6 检查四处：<code>.sechead</code> 上方 vs 下方、<code>.steps</code> 列表间距 vs 行高、<code>.meta</code> 横向组间 vs 组内、<code>.endcta</code> 按钮组。</li>
+      <li>移动端媒体查询里同步替换，别留一手数值。</li>
+      <li>刷新对比。回对话告诉我：归位过程中有没有哪一处「归不动」——那通常不是数值问题，是那一块的结构真的需要调整了。</li>
+    </ol>
+    <details>
+      <summary>卡住了再看 · 提示</summary>
+      <p>① 归位时只动间距，不动字号和颜色——一次只改一个变量，否则看不出是谁的功劳。② 18px 这种「中间值」最纠结：先试 --s4（16），觉得紧再上 --s5（24）；跳过去比折衷好，阶梯的意义就是没有 20。③ 别忘了 .shot 的 padding:9px 和 .figbar 的 padding:0 2px 9px 这种小值，9→--s2 或 --s3。</p>
+    </details>
+  </div>
+
+  <div class="ask">
+    <b>随时问我。</b>归位时拿不准某一处，直接把那段 CSS 贴过来，我陪你按阶梯走一遍。下一课是第 4 章「文字设计」——你的页面排版底子很好，但字号同样散落了 18 个随手值，和间距是同一种病：说「下一课」继续。
+  </div>
+
+  <footer class="lesson-end">
+    <a href="../source/03-布局与间距.md">本章原文（中译全文）</a>
+    <a href="../lessons/0002-color-labels-buttons.html">上一课</a>
+    <a href="../lessons/0004-typography.html">下一课 · 文字设计</a>
+  </footer>
+
+</article>
+
+<script>
+  // 间距模糊感演示
+  var gapdemo = document.getElementById('gapdemo');
+  var gnote = document.getElementById('gap-note');
+  var gnotes = {
+    equal:  '组内 14px = 组间 14px：标签到底属于上面的输入框还是下面的，眼睛得靠读字来判断——§3.6 说的「混淆是真实的，只是原因看不见」。',
+    clear:  '组间 32px &gt; 组内 8px：哪行字属于哪组，不用想。',
+    boxed:  '用背景显式分组后，组间 14px 也够了——有了可见边界，邻近性就不再是唯一信号。'
+  };
+  document.querySelectorAll('.demo-toolbar .chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.demo-toolbar .chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      chip.setAttribute('aria-pressed', 'true');
+      gapdemo.dataset.gap = chip.dataset.set;
+      gnote.textContent = gnotes[chip.dataset.set];
+    });
+  });
+
+  // 测验
+  document.querySelectorAll('#quiz .q').forEach(function (q) {
+    var answer = parseInt(q.dataset.answer, 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function (opt, i) {
+      opt.addEventListener('click', function () {
+        opts.forEach(function (o) { o.disabled = true; });
+        opts[answer].classList.add('correct');
+        if (i !== answer) opt.classList.add('wrong');
+        explain.classList.add('show');
+      });
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+ "name": "noon",
+ "width": 1024,
+ "height": 512,
+ "channels": 3,
+ "dtype": "float16",
+ "sunU": 0.85242,
+ "sunV": 0.79517,
+ "elevDeg": 53.13,
+ "aerosol": 1.0,
+ "sunRatio": 45.0,
+ "skyMedian": 0.26303,
+ "finalPeak": 13.619,
+ "renderSec": 0.43,
+ "bytes": 3145728
+}

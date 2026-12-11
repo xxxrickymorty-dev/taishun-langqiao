@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 1 课 · 层级就是一切 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  /* ---- 本课专属：层级调音台的三种模式 ---- */
+  .tune-card { max-width: 520px; margin: 0 auto; }
+  .tune-card .t-main { font-family: var(--serif); }
+  .tune-card .t-mid  { margin-top: 2px; }
+  .tune-card .t-aux  { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+  /* 模式一：全员平等 */
+  [data-mode="flat"] .t-main { font-size: 15px; font-weight: 400; color: var(--ink-2); }
+  [data-mode="flat"] .t-mid  { font-size: 15px; font-weight: 400; color: var(--ink-2); }
+  [data-mode="flat"] .t-aux  { font-size: 15px; font-weight: 400; color: var(--ink-2); }
+
+  /* 模式二：只靠字号 */
+  [data-mode="size"] .t-main { font-size: 34px; font-weight: 400; color: var(--ink); line-height: 1.2; }
+  [data-mode="size"] .t-mid  { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+  [data-mode="size"] .t-aux  { font-size: 10px; font-weight: 400; color: var(--muted); letter-spacing: 0.08em; }
+
+  /* 模式三：字重 + 颜色 */
+  [data-mode="weight"] .t-main { font-size: 17px; font-weight: 600; color: var(--ink); letter-spacing: 0.02em; }
+  [data-mode="weight"] .t-mid  { font-size: 15px; font-weight: 400; color: var(--ink-2); }
+  [data-mode="weight"] .t-aux  { font-size: 13px; font-weight: 400; color: var(--muted); letter-spacing: 0.04em; }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">REFACTORING UI · 设计课 <span class="no">第 1 课 / 共 9 章</span></div>
+    <h1 class="lesson-title">层级就是一切</h1>
+    <p class="lede">你的 CSS 技术已经够用了——缺的是一套「谁重要、谁退后」的判断规则。这一课只讲一件事：<strong>用字重和颜色制造层级，而不是把字往小里做。</strong></p>
+    <div class="lesson-meta">
+      <span>约 15 分钟</span>
+      <span>出处：第 2 章「层级就是一切」</span>
+      <span>难度 · 入门</span>
+    </div>
+  </header>
+
+  <div class="prose">
+    <p>先说一个反直觉的结论，它出自本书第二章的第一节<sup class="cite"><a href="https://github.com/read-x/refactoring-ui-zh" target="_blank" rel="noopener">[1]</a></sup>：</p>
+    <blockquote>
+      让一个东西「好看」的最大因素之一，和表面的修饰毫无关系。
+      <span class="who">——《Refactoring UI》第 2 章 · 不是所有元素都同等重要</span>
+    </blockquote>
+    <p>你给自己的页面加过渐变、加过纹理、调过几十次配色，有时还是觉得「差点意思」。差的那个东西，多半不是修饰，而是<strong>视觉层级（visual hierarchy）</strong>：界面里的各个元素相比之下显得有多重要。所有东西都在抢注意力时，再漂亮的样式也是嘈杂的；层级对了，哪怕配色和布局不动，整个界面也会立刻顺眼。</p>
+  </div>
+
+  <h2><span class="secno">§ 1</span>规则一：先分三级，再动手</h2>
+  <div class="rule">
+    <div class="rule-label">规则 · RULE</div>
+    <p>动手写样式之前，先把区块里的信息分成三级：主要内容、次要内容、第三级内容。</p>
+    <p>比如一组数据：标题是主要的，数据是次要的，来源说明是第三级的。三级的待遇应该肉眼可见地不同。</p>
+  </div>
+  <div class="prose">
+    <p>当界面里所有元素都平等地喊叫，结果就是「一整面内容糊在墙上」。你只需要问自己一个问题：<em>「用户第一眼应该看哪里？第二眼呢？」</em>答不上来，就是层级出了问题。</p>
+  </div>
+
+  <h2><span class="secno">§ 2</span>规则二：大小不是一切</h2>
+  <div class="rule">
+    <div class="rule-label">规则 · RULE</div>
+    <p>别把建立层级的重活全交给字号。字重和颜色是更安全的两个旋钮。</p>
+    <p>过度依赖字号的下场：主要内容大得夸张，次要内容小到难以阅读。</p>
+  </div>
+
+  <p>下面这台「层级调音台」用的是同一组桥的信息，三种调法，按一按感受差别：</p>
+
+  <div class="demo">
+    <div class="demo-toolbar" role="group" aria-label="层级调音台">
+      <button class="chip" data-set="flat" aria-pressed="false">全员平等</button>
+      <button class="chip" data-set="size" aria-pressed="false">只靠字号</button>
+      <button class="chip" data-set="weight" aria-pressed="true">字重 + 颜色</button>
+      <span class="hint">同一段内容 · 三种调法</span>
+    </div>
+    <div class="demo-stage" id="tuner" data-mode="weight">
+      <div class="tune-card">
+        <div class="t-main">北涧桥</div>
+        <div class="t-mid">净跨 29 米 · 全长 51.87 米 · 桥屋二十间</div>
+        <div class="t-aux">泰顺 · 泗溪 · 清康熙十三年始建，嘉庆八年重建</div>
+      </div>
+    </div>
+    <div class="demo-note" id="tuner-note">注意：主次分明，而且没有一个字小到读不了——大标题其实只有 17px。</div>
+  </div>
+
+  <div class="prose">
+    <p>「只靠字号」那一档的问题你大概见过很多次：为了突出，把标题放大；为了退后，把辅助信息缩小。最后主字大得笨重，小字眯着眼看。<strong>字重加一档、颜色浅一档，都能在不动字号的情况下让东西退后。</strong></p>
+  </div>
+
+  <div class="recipe">
+    <div class="recipe-label">配方 · THE RECIPE</div>
+    <table>
+      <tr><th>颜色 · 三档就够</th><td></td></tr>
+      <tr><td>深色</td><td>主要内容：标题、数据、按钮文字</td></tr>
+      <tr><td>灰色</td><td>次要内容：导语、日期、说明</td></tr>
+      <tr><td>更浅的灰</td><td>第三级内容：页脚、来源、版权</td></tr>
+      <tr><th>字重 · 两档就够</th><td></td></tr>
+      <tr><td>400（或 500）</td><td>大部分文字</td></tr>
+      <tr><td>600（或 700）</td><td>想强调的文字</td></tr>
+    </table>
+    <p style="font-size:13px;color:var(--muted);margin:10px 0 0;">避开 400 以下的字重：细字重在大标题上还行，字号一小就难读。想弱化，用更浅的颜色或更小的字号。</p>
+  </div>
+
+  <div class="prose">
+    <p>好消息：<strong>你的项目里这三档颜色早就有了。</strong><code>--ink</code>、<code>--ink-2</code>、<code>--muted</code> 正好是深、灰、浅灰三级。问题只在于没有严格按级使用——比如导语用了 14.5px，而某些「装饰文字」直接掉到了 10px。</p>
+  </div>
+
+  <h2><span class="secno">§ 3</span>规则三：突出不够时，去弱化别人</h2>
+  <div class="rule">
+    <div class="rule-label">规则 · RULE</div>
+    <p>想让某个元素跳出来，不一定要强调它——可以弱化那些和它抢注意力的元素。</p>
+  </div>
+  <div class="prose">
+    <p>典型场景：导航里的激活项，怎么换色都不够突出。书的答案是<em>别再强化激活项，把未激活项调柔和</em>——激活项不用动，对比自然就出来了。同一思路用在大区块上：侧边栏抢戏，就别给它背景色，让内容直接落在页面背景上。</p>
+    <p>「用弱化来强调」是这个月最容易立竿见影的一招：下次你觉得「这个按钮不够显眼」，先看看它周围有什么可以调暗。</p>
+  </div>
+
+  <h2><span class="secno">§ 4</span>用你自己的页面开刀</h2>
+  <div class="prose">
+    <p>你的 <code>index.html</code> 里有一类文字正在悄悄掉队。看这段真实代码（第 117 行附近）：</p>
+  </div>
+  <div class="rule" style="border-left-color:var(--faint);">
+    <div class="rule-label">你的代码 · index.html</div>
+    <p style="font-family:var(--mono);font-size:13px;font-weight:400;line-height:1.9;">.figbar{ font-size:<b style="color:var(--accent)">10px</b>; letter-spacing:.16em; color:var(--muted); }<br>.meta{ font-size:<b style="color:var(--accent)">10.5px</b>; letter-spacing:.14em; color:var(--muted); }<br>.lede{ font-size:<b style="color:var(--accent)">14.5px</b>; color:var(--ink-2); }</p>
+  </div>
+  <div class="prose">
+    <p>这些说明文字的层级意图是对的（颜色用了 <code>--muted</code>，字距也拉开了），但<strong>字号被压到了 10px</strong>。书里的判断是：层级交给颜色和字重去表达，字号守住可读的底线——次要 ≠ 不可读。你的 h1 大到 170px 没问题（它是展示字），但正文字号差拉到 17 倍时，中间就断了层。</p>
+  </div>
+
+  <h2><span class="secno">§ 5</span>眼力自测</h2>
+  <p class="prose" style="color:var(--muted);font-size:14px;">不看上文，凭记忆答。答错比答对学得多。</p>
+
+  <div class="quiz" id="quiz">
+
+    <div class="q" data-answer="1">
+      <p class="q-text"><span class="q-no">Q1</span>想让一段辅助文字「往后退」，书中的首选手段是？</p>
+      <button class="opt">换成更小的字号</button>
+      <button class="opt">换成更浅的颜色</button>
+      <button class="opt">换成更细的字重</button>
+      <button class="opt">换成更短的句子</button>
+      <div class="explain"><b>更浅的颜色。</b>字号要留给可读性；400 以下的细字重在小字号下难读。颜色是最安全的弱化旋钮。</div>
+    </div>
+
+    <div class="q" data-answer="0">
+      <p class="q-text"><span class="q-no">Q2</span>「三色二字重」配方里，深色、灰色、浅灰各管哪一级？</p>
+      <button class="opt">深色放主内容，灰色放次内容，浅灰放辅助内容</button>
+      <button class="opt">深色放主内容，灰色放辅助内容，浅灰放次内容</button>
+      <button class="opt">深色放次内容，灰色放主内容，浅灰放辅助内容</button>
+      <button class="opt">深色放辅助内容，灰色放次内容，浅灰放主内容</button>
+      <div class="explain"><b>深 → 主，灰 → 次，浅灰 → 辅。</b>对应你项目里的 --ink / --ink-2 / --muted。</div>
+    </div>
+
+    <div class="q" data-answer="2">
+      <p class="q-text"><span class="q-no">Q3</span>深绿色横幅上要放次要说明文字，颜色怎么选？</p>
+      <button class="opt">直接用浅灰色，例如 #9ca3af</button>
+      <button class="opt">用白色，再把不透明度降到 30%</button>
+      <button class="opt">基于横幅色相，挑一个更柔和的浅绿</button>
+      <button class="opt">用黑色，再把字重加粗到 700</button>
+      <div class="explain"><b>基于背景色手动挑同色相的新颜色。</b>灰在彩底上显得脏，白加透明度显得闷、像禁用——都是书里点名的两个坑。</div>
+    </div>
+
+    <div class="q" data-answer="3">
+      <p class="q-text"><span class="q-no">Q4</span>导航里的激活项怎么调都不够突出，应该怎么办？</p>
+      <button class="opt">给激活项换更醒目的颜色</button>
+      <button class="opt">给激活项加大一号的字号</button>
+      <button class="opt">给激活项加一个粗边框</button>
+      <button class="opt">把未激活项的颜色调柔和</button>
+      <div class="explain"><b>弱化未激活项。</b>突出是对比出来的——压低别人，不用碰你想突出的那个元素。</div>
+    </div>
+
+  </div>
+
+  <h2><span class="secno">§ 6</span>实操：给案例页做一次「层级重构」（15 分钟）</h2>
+
+  <div class="exercise">
+    <div class="ex-label">HOMEWORK · 改你自己的 index.html</div>
+    <h3>把配方落进泰顺廊桥案例页</h3>
+    <div class="ex-meta">改之前先截图，改完再截一张——这是你的第一组「前后对比」。</div>
+    <ol>
+      <li>打开 <code>index.html</code>，先给现在的 hero 区和「数据」区各截一张图。</li>
+      <li>在 <code>:root</code> 里给三档颜色补一行注释，立下使用约定：<code>--ink 主内容 / --ink-2 次要 / --muted 辅助</code>。</li>
+      <li>全局搜索 <code>font-size:10px</code> 和 <code>10.5px</code>，把这些<strong>说明性</strong>文字提到 <code>12px</code> 以上（<code>.figbar</code>、<code>.meta</code>、<code>.herofoot</code>、<code>.note</code>、<code>.datagrid small</code>、<code>.footin .f2</code>）。层级感不要丢——颜色保持 <code>--muted</code>，字距保留。</li>
+      <li>把 <code>.lede</code> 从 <code>14.5px</code> 提到 <code>16px</code>——它是 hero 里的次要内容，不是第三级内容。</li>
+      <li>刷新页面，和之前截图对比。回对话里告诉我：哪一处变化最明显，哪一处改完反而不如原来。</li>
+    </ol>
+    <details>
+      <summary>卡住了再看 · 提示</summary>
+      <p>① 纯装饰性的编号标签（如「FIG.01」「FIRST SYSTEM」这类全大写小标签）可以留在 11px，但正文性的说明别低于 12px。② 改完如果觉得说明文字「变吵了」，检查是不是不小心把颜色也从 --muted 换成了 --ink-2——字号放大后，颜色要守住第三级。</p>
+    </details>
+  </div>
+
+  <div class="ask">
+    <b>随时问我。</b>我就是你的老师：哪一步没看懂、改完拿不准、想让我直接陪你过一遍代码，回对话里说就行。下一课讲第 2 章剩下的三块硬骨头：<em>彩色背景上的文字、标签的处理、按钮的主次金字塔</em>——想直接开始就说「下一课」。
+  </div>
+
+  <footer class="lesson-end">
+    <a href="../source/02-层级就是一切.md">本章原文（中译全文）</a>
+    <a href="../reference/hierarchy-cheatsheet.html">层级速查表</a>
+    <a href="../lessons/0002-color-labels-buttons.html">下一课 · 彩底文字与按钮金字塔</a>
+  </footer>
+
+</article>
+
+<script>
+  // 层级调音台
+  var tuner = document.getElementById('tuner');
+  var note = document.getElementById('tuner-note');
+  var notes = {
+    flat:   '三行字平铺直叙，大小字重颜色全一样——眼睛不知道先看哪里。',
+    size:   '层级有了，但代价是：主字 34px 大得笨重，辅字 10px 眯着眼才看得清。',
+    weight: '注意：主次分明，而且没有一个字小到读不了——大标题其实只有 17px。'
+  };
+  document.querySelectorAll('.chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      chip.setAttribute('aria-pressed', 'true');
+      tuner.dataset.mode = chip.dataset.set;
+      note.textContent = notes[chip.dataset.set];
+    });
+  });
+
+  // 测验：点击即判分，答错也亮出正确项
+  document.querySelectorAll('#quiz .q').forEach(function (q) {
+    var answer = parseInt(q.dataset.answer, 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function (opt, i) {
+      opt.addEventListener('click', function () {
+        opts.forEach(function (o) { o.disabled = true; });
+        opts[answer].classList.add('correct');
+        if (i !== answer) opt.classList.add('wrong');
+        explain.classList.add('show');
+      });
+    });
+  });
+</script>
+</body>
+</html>

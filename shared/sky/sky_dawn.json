@@ -1,0 +1,16 @@
+{
+ "name": "dawn",
+ "width": 1024,
+ "height": 512,
+ "channels": 3,
+ "dtype": "float16",
+ "sunU": 0.375,
+ "sunV": 0.59019,
+ "elevDeg": 16.23,
+ "aerosol": 2.2,
+ "sunRatio": 45.0,
+ "skyMedian": 0.20576,
+ "finalPeak": 9.25,
+ "renderSec": 0.46,
+ "bytes": 3145728
+}

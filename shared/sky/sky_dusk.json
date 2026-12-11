@@ -1,0 +1,16 @@
+{
+ "name": "dusk",
+ "width": 1024,
+ "height": 512,
+ "channels": 3,
+ "dtype": "float16",
+ "sunU": 0.13901,
+ "sunV": 0.57756,
+ "elevDeg": 13.96,
+ "aerosol": 3.0,
+ "sunRatio": 45.0,
+ "skyMedian": 0.07098,
+ "finalPeak": 2.749,
+ "renderSec": 0.5,
+ "bytes": 3145728
+}

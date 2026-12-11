@@ -1,0 +1,16 @@
+{
+ "name": "cosmos",
+ "width": 1024,
+ "height": 512,
+ "channels": 3,
+ "dtype": "float16",
+ "sunU": 0.84093,
+ "sunV": 0.6859,
+ "elevDeg": 33.46,
+ "aerosol": 1.2,
+ "sunRatio": 45.0,
+ "skyMedian": 0.006,
+ "finalPeak": 0.311,
+ "renderSec": 0.44,
+ "bytes": 3145728
+}

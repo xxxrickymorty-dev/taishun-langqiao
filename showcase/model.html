@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>北涧桥 · 数字孪生模型</title>
+<style>
+  :root{
+    --bg:#242220; --ink:#ece7df; --muted:#9a938a; --line:rgba(236,231,223,.16);
+    --gold:#d8a860;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Songti SC","SimSun",ui-serif,Georgia,serif}
+  #stage{position:fixed;inset:0}
+  canvas{display:block}
+
+  header{position:fixed;left:28px;top:24px;z-index:5;pointer-events:none}
+  header .t{font-size:19px;letter-spacing:.22em;font-weight:400}
+  header .s{margin-top:6px;font-size:11px;letter-spacing:.28em;color:var(--muted)}
+
+  #tools{position:fixed;left:28px;bottom:24px;z-index:6;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 56px)}
+  #tools button{appearance:none;border:1px solid var(--line);background:transparent;color:var(--muted);
+    font:inherit;font-size:12px;letter-spacing:.12em;padding:7px 13px;border-radius:2px;cursor:pointer;
+    transition:.25s}
+  #tools button:hover{color:var(--ink);border-color:rgba(236,231,223,.4)}
+  #tools button.on{color:#1d1b19;background:var(--gold);border-color:var(--gold)}
+
+  #meta{position:fixed;right:28px;bottom:24px;z-index:5;text-align:right;font-size:11px;
+    letter-spacing:.16em;color:var(--muted);line-height:1.9}
+  #meta b{color:var(--ink);font-weight:400}
+
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;
+    background:var(--bg);transition:opacity .7s}
+  #load.gone{opacity:0;pointer-events:none}
+  #load .bar{width:180px;height:1px;background:var(--line);position:relative;overflow:hidden}
+  #load .bar i{position:absolute;left:0;top:0;height:100%;width:0;background:var(--gold);transition:width .3s}
+  #load p{position:absolute;bottom:calc(50% + 26px);width:100%;text-align:center;
+    font-size:11px;letter-spacing:.3em;color:var(--muted);margin:0}
+
+  @media (max-width:640px){
+    header{left:18px;top:16px}
+    header .t{font-size:15px}
+    #tools{left:14px;bottom:14px;gap:6px}
+    #tools button{font-size:11px;padding:6px 10px}
+    #meta{right:14px;bottom:14px;font-size:10px}
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<header>
+  <div class="t">北涧桥</div>
+  <div class="s">数字孪生模型</div>
+</header>
+
+<div id="tools">
+  <button data-k="all" class="on">全部</button>
+  <button data-k="02_编梁拱架">编梁拱</button>
+  <button data-k="04_廊屋">廊屋</button>
+  <button data-k="05_屋面">屋面</button>
+  <button data-k="06_楼阁">楼阁</button>
+  <button data-k="07_桥头屋">桥头屋</button>
+  <button data-k="08_碇步">碇步</button>
+  <button data-k="11_内部">龛堂</button>
+</div>
+
+<div id="meta">
+  <div><b id="mTri">—</b> 三角面 · <b id="mMesh">—</b> 构件</div>
+  <div>拖拽旋转 · 滚轮缩放</div>
+</div>
+
+<div id="load">
+  <p>正在载入模型</p>
+  <div class="bar"><i id="pg"></i></div>
+</div>
+
+<script src="../prototype/vendor/three.min.js"></script>
+<script src="../prototype/vendor/OrbitControls.js"></script>
+<script src="../shared/model-loader.js"></script>
+<script>
+(function () {
+  'use strict';
+  var BASE = '../shared/models/';
+  var NAME = 'beijian';
+  var QS = new URLSearchParams(location.search);
+  var START_VIEW = QS.get('view') || 'all';
+
+  // ---------- 渲染器 ----------
+  var host = document.getElementById('stage');
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.86;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  host.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x2b2824);
+  scene.fog = new THREE.Fog(0x2b2824, 120, 460);
+
+  var camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.2, 800);
+  camera.position.set(42, 20, 50);
+
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 3.6, 0);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.minDistance = 9;
+  controls.maxDistance = 150;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.28;
+  controls.update();
+
+  // ---------- 光 ----------
+  var hemi = new THREE.HemisphereLight(0xcfdcec, 0x3d332a, 0.95);
+  scene.add(hemi);
+
+  var sun = new THREE.DirectionalLight(0xffe8c8, 2.0);
+  sun.position.set(-26, 44, 26);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -46; sun.shadow.camera.right = 46;
+  sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -34;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 140;
+  sun.shadow.bias = -0.0006;
+  scene.add(sun);
+
+  var fill = new THREE.DirectionalLight(0xa9c6ea, 1.05);
+  fill.position.set(34, 18, -26);
+  scene.add(fill);
+
+  // 地面接触阴影
+  var ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(320, 320),
+    new THREE.MeshStandardMaterial({ color: 0x2f2b26, roughness: 1, metalness: 0 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -12.3;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // ---------- 载入 ----------
+  var bar = document.getElementById('pg');
+  var loadEl = document.getElementById('load');
+  var byColl = {};
+  var allMeshes = [];
+
+  function makeRippleTexture() {
+    var S = 512;
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    var g = cv.getContext('2d');
+    var img = g.createImageData(S, S);
+    for (var yy = 0; yy < S; yy++) {
+      for (var xx = 0; xx < S; xx++) {
+        var u = xx / S * Math.PI * 2, v = yy / S * Math.PI * 2;
+        var h = Math.sin(u * 3 + Math.sin(v * 2) * 1.1) * 0.5
+              + Math.sin(v * 5 + Math.cos(u * 3) * 0.8) * 0.33
+              + Math.sin((u + v) * 7 + 0.7) * 0.17;
+        var val = 128 + h * 62;
+        var i = (yy * S + xx) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = val;
+        img.data[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    var t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }
+  var rippleTex = makeRippleTexture();
+
+  function makeEnvTexture() {
+    var cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 512;
+    var g = cv.getContext('2d');
+    var lg = g.createLinearGradient(0, 0, 0, 512);
+    lg.addColorStop(0.00, '#7e97ae');
+    lg.addColorStop(0.40, '#b9bdba');
+    lg.addColorStop(0.50, '#d9cdb6');
+    lg.addColorStop(0.54, '#4b4738');
+    lg.addColorStop(1.00, '#1d1a16');
+    g.fillStyle = lg;
+    g.fillRect(0, 0, 1024, 512);
+    var t = new THREE.CanvasTexture(cv);
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+  var envTex = makeEnvTexture();
+  var leafTex = new THREE.TextureLoader().load('../shared/tex/leaf_camphor_a.png');
+  leafTex.encoding = THREE.sRGBEncoding;
+  var dragonTex = new THREE.TextureLoader().load('../shared/tex/dragon_scale3.png');
+  dragonTex.encoding = THREE.sRGBEncoding;
+  dragonTex.wrapS = dragonTex.wrapT = THREE.RepeatWrapping;
+
+  function makeMaterials(table) {
+    var out = {};
+    Object.keys(table).forEach(function (k) {
+      var c = table[k];
+      var m = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(c[0], c[1], c[2]),
+        roughness: c[3],
+        metalness: c[4],
+        side: THREE.DoubleSide
+      });
+      if (k === 'Water') {
+        m.color.setRGB(0.008, 0.030, 0.034);
+        m.roughness = 0.14;
+        m.metalness = 0.10;
+        m.bumpMap = rippleTex;
+        m.bumpScale = 0.5;
+        m.envMap = envTex;
+        m.envMapIntensity = 1.15;
+        m.metalness = 0.55;
+        m.roughness = 0.24;
+      }
+      if (k === 'Tile' || k === 'RoofUnder') { m.color.multiplyScalar(0.55); }
+      if (k === 'Ground' || k === 'Hill') { m.color.multiplyScalar(0.72); }
+      if (k === 'ColumnWood') { m.color.setRGB(0.075, 0.058, 0.045); m.roughness = 0.94; }
+      if (k === 'WoodMid' || k === 'WoodDark' || k === 'LightWood') { m.color.multiplyScalar(0.78); }
+      if (k === 'RedWood' || k === 'RedWoodDeep') { m.color.multiplyScalar(0.9); }
+      if (k === 'Leaf') { m.color.setRGB(0.018, 0.040, 0.013); m.roughness = 0.96; }
+      if (k === 'ShrineDark') { m.emissive = new THREE.Color(0.42, 0.26, 0.09); m.emissiveIntensity = 0.30; }
+      if (k === 'GoldTrim' || k === 'Gold') { m.emissive = new THREE.Color(0.18, 0.12, 0.03); m.emissiveIntensity = 0.35; }
+      if (k === 'AbutStone' || k === 'AbutJoint' || k === 'RevStone' || k === 'BankRock' || k === 'ShrineStone' || k === 'Plinth') {
+        m.color.multiplyScalar(0.42); m.roughness = 0.95;
+      }
+      if (k === 'GraniteWhite') { m.color.multiplyScalar(0.62); }
+      if (k === 'GoldTrim' || k === 'Gold') { m.envMapIntensity = 1.2; }
+      out[k] = m;
+    });
+    return out;
+  }
+
+  fetch(BASE + NAME + '.json').then(function (r) { return r.json(); }).then(function (man) {
+    bar.style.width = '35%';
+    var mats = makeMaterials(man.materials);
+    return Global_load(man, mats);
+  }).catch(function (e) {
+    document.querySelector('#load p').textContent = '载入失败：' + e.message;
+    console.error(e);
+  });
+
+  function Global_load(man, mats) {
+    var t0 = performance.now();
+    return fetch(BASE + NAME + '.bin').then(function (r) {
+      if (!r.ok) throw new Error('bin HTTP ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      bar.style.width = '80%';
+      var collOf = {};
+      man.meshes.forEach(function (m) { collOf[m.name] = m.coll; });
+
+      var group = new THREE.Group();
+      var texLoader = new THREE.TextureLoader();
+      var plaqueTex = [0, 1, 2].map(function (i) {
+        var t = texLoader.load('../shared/tex/plaque_' + i + '.png');
+        t.encoding = THREE.sRGBEncoding;
+        t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        return t;
+      });
+      man.meshes.forEach(function (m) {
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, m.pos, m.vcount * 3), 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(buf, m.nor, m.vcount * 3), 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, m.uv, m.vcount * 2), 2));
+        geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, m.idx, m.icount), 1));
+        geo.computeBoundingSphere();
+
+        var baseMat = mats[m.material] || mats['Wood'];
+        if (m.name === 'Water') {
+          var wpp = geo.attributes.position;
+          var wuv = new Float32Array(wpp.count * 2);
+          for (var wi = 0; wi < wpp.count; wi++) {
+            wuv[wi * 2] = wpp.getX(wi) / 30;
+            wuv[wi * 2 + 1] = wpp.getZ(wi) / 30;
+          }
+          geo.setAttribute('uv', new THREE.BufferAttribute(wuv, 2));
+        }
+        if (m.material === 'DragonScale') {
+          baseMat = new THREE.MeshStandardMaterial({
+            map: dragonTex, metalness: 0.30, roughness: 0.34,
+            envMap: envTex, envMapIntensity: 1.0,
+            side: THREE.DoubleSide
+          });
+        }
+        if (m.name.indexOf('Canopy_') === 0) {
+          baseMat = new THREE.MeshStandardMaterial({
+            map: leafTex, alphaTest: 0.42, transparent: false,
+            side: THREE.DoubleSide, roughness: 0.92, metalness: 0
+          });
+        }
+        if (m.name === 'Terrain') {
+          var pa = geo.attributes.position;
+          var nv = pa.count;
+          var ca = new Float32Array(nv * 3);
+          for (var vi = 0; vi < nv; vi++) {
+            var yy = pa.getY(vi);
+            var px2 = pa.getX(vi), pz2 = pa.getZ(vi);
+            // 位置噪声主导（避免按高度分层出等高线）
+            var nz1 = Math.sin(px2 * 0.075) * Math.cos(pz2 * 0.068);
+            var nz2 = Math.sin(px2 * 0.19 + 1.3) * Math.cos(pz2 * 0.17 + 2.1);
+            var nz3 = Math.sin(px2 * 0.42 + 0.5) * Math.cos(pz2 * 0.39 + 1.7);
+            var nzv = 0.5 + 0.28 * nz1 + 0.16 * nz2 + 0.07 * nz3;
+            var g = 0.38 + 0.44 * nzv;
+            var c = [0.125 * g, 0.148 * g, 0.078 * g];
+            // 近水压深（湿石/河床）
+            var wet = Math.max(0, Math.min(1, (-7.2 - yy) / 4.2));
+            if (wet > 0) {
+              c[0] = c[0] * (1 - wet) + 0.052 * wet;
+              c[1] = c[1] * (1 - wet) + 0.060 * wet;
+              c[2] = c[2] * (1 - wet) + 0.054 * wet;
+            }
+            var jit = 1.0;
+            ca[vi * 3] = c[0] * jit;
+            ca[vi * 3 + 1] = c[1] * jit;
+            ca[vi * 3 + 2] = c[2] * jit;
+          }
+          geo.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+          baseMat = new THREE.MeshStandardMaterial({
+            vertexColors: true, roughness: 0.98, metalness: 0, side: THREE.DoubleSide
+          });
+        }
+        if (m.name.indexOf('PlaqueFace_') === 0) {
+          var pi = parseInt(m.name.split('_')[1], 10) || 0;
+          baseMat = new THREE.MeshStandardMaterial({
+            map: plaqueTex[pi], roughness: 0.52, metalness: 0.05,
+            side: THREE.DoubleSide
+          });
+        }
+        var mesh = new THREE.Mesh(geo, baseMat);
+        mesh.name = m.name;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.coll = m.coll;
+        group.add(mesh);
+        allMeshes.push(mesh);
+        (byColl[m.coll] = byColl[m.coll] || []).push(mesh);
+      });
+      scene.add(group);
+
+      document.getElementById('mTri').textContent = (man.stats.tris / 1000).toFixed(0) + 'k';
+      document.getElementById('mMesh').textContent = man.stats.meshes;
+
+      bar.style.width = '100%';
+      setTimeout(function () { loadEl.classList.add('gone'); loadEl.style.display = 'none'; }, 220);
+      if (START_VIEW === 'shrine') {
+        tools.querySelector('[data-k="11_内部"]').click();
+      }
+      console.log('[model] loaded in', (performance.now() - t0).toFixed(0), 'ms');
+    });
+  }
+
+  // ---------- 分类开关 ----------
+  var tools = document.getElementById('tools');
+  var active = 'all';
+  tools.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    var k = b.dataset.k;
+    Array.prototype.forEach.call(tools.children, function (x) { x.classList.toggle('on', x === b); });
+    active = k;
+    if (k === '11_内部') {
+      flyTo(1.7, 1.80, 2.05, -0.3, 1.66, -1.75);
+    } else if (k === 'all') {
+      flyTo(42, 20, 50, 0, 3.6, 0);
+    }
+    allMeshes.forEach(function (m) {
+      var keep = (k === 'all') || (m.userData.coll === k) ||
+                 (k === '04_廊屋' && m.userData.coll === '03_桥面') ||
+                 (k === '11_内部' && m.userData.coll === '04_廊屋');
+      m.visible = keep;
+    });
+  });
+
+  var fly = null;
+  function flyTo(px, py, pz, tx, ty, tz) {
+    fly = {
+      t: 0,
+      p0: camera.position.clone(), p1: new THREE.Vector3(px, py, pz),
+      q0: controls.target.clone(), q1: new THREE.Vector3(tx, ty, tz)
+    };
+  }
+
+  // ---------- 循环 ----------
+  addEventListener('resize', function () {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  var clock = new THREE.Clock();
+  (function loop() {
+    requestAnimationFrame(loop);
+    var dt = clock.getDelta();
+    controls.autoRotateSpeed = active === 'all' ? 0.28 : 0.12;
+    if (fly) {
+      fly.t = Math.min(1, fly.t + dt / 1.1);
+      var e = fly.t < 0.5 ? 4 * fly.t * fly.t * fly.t : 1 - Math.pow(-2 * fly.t + 2, 3) / 2;
+      camera.position.lerpVectors(fly.p0, fly.p1, e);
+      controls.target.lerpVectors(fly.q0, fly.q1, e);
+      if (fly.t >= 1) fly = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  })();
+})();
+</script>
+</body>
+</html>

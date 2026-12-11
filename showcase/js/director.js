@@ -60,6 +60,19 @@
   scene.add(env.group);
 
   var atmo = window.ShowcaseAtmosphere.build(THREE, scene, renderer, env, bridge, post);
+  var musicParticles = window.ShowcaseMusicParticles.build(THREE, scene);
+  var audio = (!captureMode && window.ShowcaseAudio) ? new window.ShowcaseAudio() : null;
+  if (audio) {
+    audio.onNote(function (ev) {
+      var tNow = lastTime > 0 ? lastTime : 0;
+      var sPos = null;
+      if ((ev.source === 'canon_bass' || ev.source === 'canon_voice') && ev.stoneIndex !== undefined) {
+        sPos = env.triggerStoneNote(ev.stoneIndex, !!ev.isHigh, ev.velocity || 0.85, tNow, ev.voice);
+      }
+      musicParticles.triggerNoteEvent(ev, sPos);
+      if (ev.source === 'canon_bass' && ev.worldPos) env.addWaterRipple(ev.worldPos.x, 0.0, tNow, 0.85);
+    });
+  }
 
   /* ==================== 2. Math & Interpolation Helpers ==================== */
   function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
@@ -176,6 +189,8 @@
 
   var curTarget = new THREE.Vector3();
   var lastTime = -1;
+  var lastMood = '';
+  var activeMood = 'dusk';
 
   function renderPlanarReflection() {
     reflCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
@@ -192,6 +207,8 @@
     var prevRayVis = atmo.godRayGroup.visible;
     env.waterMesh.visible = false;
     atmo.godRayGroup.visible = false;
+    var cullList = bridge.reflectionCullObjs || [];
+    for (var ci = 0; ci < cullList.length; ci++) cullList[ci].visible = false;
 
     var prevTone = renderer.toneMapping;
     var prevEnc = renderer.outputEncoding;
@@ -207,6 +224,7 @@
     renderer.clippingPlanes = [];
     renderer.toneMapping = prevTone;
     renderer.outputEncoding = prevEnc;
+    for (var ci2 = 0; ci2 < cullList.length; ci2++) cullList[ci2].visible = true;
     env.waterMesh.visible = prevWaterVis;
     atmo.godRayGroup.visible = prevRayVis;
   }
@@ -226,11 +244,15 @@
     camera.lookAt(curTarget);
     camera.updateProjectionMatrix();
 
-    // Dynamic Mood progression
+    // Dynamic Mood progression (cached to avoid redundant per-frame env updates)
     var mood = shot.mood;
-    if (t >= 15.5 && t < 21.2) mood = 'noon'; // Brighten into crisp noon as construction finishes
-    if (t >= 53.0 && t < 55.2) mood = 'dusk'; // Warm glow before Qinglv ink wash
-    atmo.setMood(mood);
+    if (t >= 15.5 && t < 21.2) mood = 'noon';
+    if (t >= 53.0 && t < 55.2) mood = 'dusk';
+    activeMood = mood;
+    if (mood !== lastMood) {
+      lastMood = mood;
+      atmo.setMood(mood);
+    }
 
     // Bridge Construction Choreography (Act 2: 9.6s -> 20.4s)
     if (t >= 9.4 && t < 21.2) {
@@ -357,20 +379,55 @@
 
     evaluateTimeline(t);
 
-    // Step bridge & atmosphere smoothly (if jumping far during capture seek, settle mood/state cleanly)
+    var mf = (audio && audio.enabled) ? audio.getFrame(dt) : null;
+    // Build deterministic musical frame when capturing offline or before live audio is enabled
+    var frameForScene = mf;
+    if (captureMode || !mf) {
+      var beat = t * (68.0 / 60.0);
+      var bIdx = Math.floor(beat / 2.0) % 8;
+      var bPulse = Math.pow(Math.max(0, 1.0 - (beat % 2.0) / 2.0), 2.2);
+      var cArr = [0, 0, 0, 0, 0, 0, 0, 0];
+      cArr[bIdx] = bPulse;
+      var impArr = [0, 0, 0, 0, 0, 0, 0, 0];
+      if (bPulse > 0.88) impArr[bIdx] = 1.05;
+      var nodes = window.ShowcaseMusicParticles.ARCH_NODES;
+      frameForScene = {
+        playing: t > 0.6 && t < 58.5,
+        mode: 'canon',
+        bass: 0.25 + bPulse * 0.72,
+        mid: 0.28 + 0.36 * Math.abs(Math.sin(beat * 1.57)),
+        high: 0.22 + 0.45 * Math.abs(Math.sin(beat * 3.14)),
+        energy: 0.35 + bPulse * 0.45,
+        climax: (t >= 44.8 && t <= 53.5) ? 0.92 : (t >= 21.2 && t < 34.0 ? 0.58 : 0.20),
+        activeNodeIndex: bIdx,
+        activeNodeX: nodes[bIdx][0],
+        voiceLevels: [0.45 + bPulse * 0.55, t > 4 ? 0.7 : 0.15, t > 12 ? 0.75 : 0.1, t > 21 ? 0.82 : 0.08],
+        chordEnergy: cArr,
+        segImpulses: impArr
+      };
+    }
+
     if (captureMode && t === 0) {
       for (var w = 0; w < 24; w++) {
-        bridge.update(t, 0.05);
-        atmo.update(t, 0.05);
+        bridge.update(t, 0.05, frameForScene);
+        atmo.update(t, 0.05, frameForScene);
       }
     } else {
-      bridge.update(t, dt);
-      atmo.update(t, dt);
+      bridge.update(t, dt, frameForScene);
+      atmo.update(t, dt, frameForScene);
+      atmo.faceSolarHalos(camera);
+      env.updateDingbu(dt, frameForScene, t, true);
+      env.updateFlora(dt, t, frameForScene, musicParticles.getWindFrontX(t), true);
+    }
+    if (captureMode || !mf) {
+      musicParticles.updateDeterministic(t, post.artMode, activeMood, bridge.segLifts);
+    } else {
+      musicParticles.update(t, dt, mf, post.artMode, activeMood, bridge.segLifts);
     }
 
     env.skyMesh.position.copy(camera.position);
     renderPlanarReflection();
-    post.render(scene, camera, t);
+    post.render(scene, camera, t, musicParticles.group);
   }
 
   /* Expose deterministic API for Playwright Frame Capture */
@@ -395,9 +452,17 @@
   /* Live playback loop when opened directly in browser */
   if (!captureMode) {
     var startEpoch = performance.now();
+    var liveMusicBtn = document.getElementById('live-music-btn');
+    if (liveMusicBtn && audio) {
+      liveMusicBtn.addEventListener('click', function () {
+        var on = audio.toggle();
+        liveMusicBtn.textContent = on ? '浙南配乐 · 开' : '浙南配乐 · 关';
+      });
+    }
     document.getElementById('live-replay').addEventListener('click', function () {
       startEpoch = performance.now();
       lastTime = -1;
+      if (audio && audio.enabled) audio.restartCanon();
     });
     function liveLoop() {
       requestAnimationFrame(liveLoop);

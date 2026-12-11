@@ -785,3 +785,81 @@ body:not(.playing) #telemetry { opacity: 0; pointer-events: none; }
   .card { padding: 22px 18px 20px; }
   .mode-cards { grid-template-columns: 1fr; }
 }
+
+/* ===================================================================
+   电影模式（body.cine，默认开启；?ui=1 退回工具面板形态）
+   去掉一切工具 chrome，只留「步号 + 步骤名 + 一句提示」的大字块。
+   做法参照主站 hero：文字压在画面上，靠遮罩和阴影保证可读。
+   =================================================================== */
+body.cine #legend,
+body.cine #telemetry,
+body.cine #views,
+body.cine .hud-bp-wrap,
+body.cine #ticks,
+body.cine .know,
+body.cine .head-group,
+body.cine #jointBtn,
+body.cine #voiceBtn,
+body.cine .ws-brand-wrap .sub,
+body.cine header .tool[href] { display: none !important; }
+
+body.cine #hud {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  width: auto;
+  max-width: min(540px, 82vw);
+  left: max(48px, env(safe-area-inset-left));
+  bottom: max(48px, env(safe-area-inset-bottom));
+}
+body.cine #hud::before,
+body.cine #hud::after { display: none; }
+
+body.cine .stepnum {
+  font-family: var(--serif);
+  font-size: 13px;
+  letter-spacing: 0.5em;
+  color: var(--accent);
+  margin-bottom: 14px;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.8);
+}
+body.cine .stepname {
+  font-family: var(--serif);
+  font-size: clamp(30px, 3.8vw, 56px);
+  line-height: 1.16;
+  letter-spacing: 0.08em;
+  margin-bottom: 18px;
+  text-shadow: 0 2px 40px rgba(0, 0, 0, 0.65);
+}
+body.cine .hint {
+  font-size: clamp(14px, 1.2vw, 17px);
+  line-height: 1.95;
+  color: rgba(244, 234, 219, 0.84);
+  max-width: 26em;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 20px rgba(0, 0, 0, 0.85);
+}
+
+/* 底部压暗，保证大字可读；顶部留一点给品牌 */
+body.cine #vig {
+  background:
+    linear-gradient(to top, rgba(8, 6, 4, 0.80) 0%, rgba(8, 6, 4, 0.32) 32%, rgba(8, 6, 4, 0) 58%),
+    linear-gradient(to bottom, rgba(8, 6, 4, 0.45) 0%, rgba(8, 6, 4, 0) 22%);
+}
+
+/* 自动入卯 / 动作按钮：电影模式下收到右下，不挡大字 */
+body.cine #cta,
+body.cine #autoBtn {
+  left: auto;
+  right: max(48px, env(safe-area-inset-right));
+  transform: none;
+}
+
+@media (max-width: 720px) {
+  body.cine #hud { left: 22px; bottom: 26px; }
+  body.cine .stepname { font-size: 28px; }
+  body.cine #cta, body.cine #autoBtn { right: 22px; }
+}

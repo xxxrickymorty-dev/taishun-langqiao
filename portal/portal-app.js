@@ -11,6 +11,8 @@
      1) Procedural WebAudio Tactile Micro-Sound Engine (Muted by default)
      ========================================================================== */
   var audioState = { enabled: false, ctx: null };
+  var portalMusic = global.ZhejiangMusic ? new global.ZhejiangMusic() : null;
+  var scrollAudioState = { lastY: 0, lastT: 0, speed: 0, lastChapter: 'top', raf: 0 };
 
   function ensureAudioCtx() {
     if (!audioState.ctx) {
@@ -72,7 +74,7 @@
 
     pre.addEventListener('click', finish);
     var start = performance.now();
-    var dur = 700;
+    var dur = 420;
 
     function tick(now) {
       if (done) return;
@@ -208,7 +210,34 @@
       navLinks.forEach(function (a) {
         a.classList.toggle('active', a.getAttribute('href') === '#' + activeId);
       });
+
+      /* Scroll-driven Southern Zhejiang Music Dynamics (filter opens on scroll, chapter chime on crossing!) */
+      if (portalMusic && portalMusic.enabled) {
+        var nowMs = performance.now();
+        var dtMs = Math.max(16, nowMs - scrollAudioState.lastT);
+        var instSpeed = Math.min(1.0, Math.abs(sy - scrollAudioState.lastY) / (dtMs * 1.4));
+        scrollAudioState.speed = Math.max(scrollAudioState.speed * 0.72, instSpeed);
+        scrollAudioState.lastY = sy;
+        scrollAudioState.lastT = nowMs;
+        portalMusic.setScrollMotion(scrollAudioState.speed, prog);
+
+        if (activeId !== scrollAudioState.lastChapter) {
+          scrollAudioState.lastChapter = activeId;
+          var chapIdx = sections.findIndex(function (s) { return s && s.id === activeId; });
+          portalMusic.playChapterGlissando(Math.max(0, chapIdx));
+        }
+      }
     }
+
+    /* Smooth decay of scroll velocity back to serene reading tone when scrolling pauses */
+    setInterval(function () {
+      if (portalMusic && portalMusic.enabled && scrollAudioState.speed > 0.01) {
+        scrollAudioState.speed *= 0.80;
+        var syNow = global.scrollY || global.pageYOffset || 0;
+        var maxS = Math.max(1, document.documentElement.scrollHeight - global.innerHeight);
+        portalMusic.setScrollMotion(scrollAudioState.speed, Math.min(1, syNow / maxS));
+      }
+    }, 120);
 
     global.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
@@ -679,22 +708,259 @@
      ========================================================================== */
   function initSoundButton() {
     var btn = document.getElementById('sound-toggle');
-    if (!btn) return;
-    btn.addEventListener('click', function () {
-      audioState.enabled = !audioState.enabled;
-      btn.classList.toggle('on', audioState.enabled);
-      btn.setAttribute('aria-pressed', String(audioState.enabled));
-      if (audioState.enabled) {
-        ensureAudioCtx();
-        playWoodTap(320);
+    var dock = document.getElementById('portal-music-dock');
+    var closeBtn = document.getElementById('pm-collapse');
+    var playBtn = document.getElementById('pm-play-btn');
+    var volSlider = document.getElementById('pm-vol');
+    var curNameEl = document.getElementById('pm-current-name');
+    var pillStateEl = document.getElementById('pm-pill-state');
+    var trackBtns = Array.prototype.slice.call(document.querySelectorAll('#pm-tracks .pm-track'));
+
+    var SHORT_NAMES = { caicha: '采茶舞曲', duiniao: '对鸟', yuzhou: '渔舟唱晚' };
+
+    function syncPortalMusicUI() {
+      var playing = !!(portalMusic && portalMusic.enabled);
+      audioState.enabled = playing;
+      if (btn) {
+        btn.classList.toggle('on', playing);
+        btn.setAttribute('aria-pressed', String(playing));
       }
+      if (playBtn) playBtn.textContent = playing ? '❚❚' : '▶';
+      if (pillStateEl) pillStateEl.textContent = playing ? '随滑演奏中' : '已静音';
+      var mode = portalMusic ? portalMusic.mode : 'caicha';
+      if (curNameEl) curNameEl.textContent = playing ? (SHORT_NAMES[mode] || '采茶舞曲') : '清音';
+      trackBtns.forEach(function (tb) {
+        tb.classList.toggle('active', tb.getAttribute('data-track') === mode);
+      });
+    }
+
+    function toggleMusicPlayback(forceOn) {
+      if (!portalMusic) {
+        audioState.enabled = !audioState.enabled;
+        if (btn) btn.classList.toggle('on', audioState.enabled);
+        return;
+      }
+      if (forceOn === true) portalMusic.start(portalMusic.mode);
+      else portalMusic.toggle();
+      if (portalMusic.enabled) {
+        ensureAudioCtx();
+        portalMusic.setScrollMotion(0.35, 0);
+      }
+      syncPortalMusicUI();
+    }
+
+    if (btn && dock) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var wasOpen = dock.classList.contains('open');
+        dock.classList.toggle('open', !wasOpen);
+        btn.setAttribute('aria-expanded', String(!wasOpen));
+        // Auto-start 《采茶舞曲》 smoothly on first click when silent!
+        if (!wasOpen && portalMusic && !portalMusic.enabled) {
+          toggleMusicPlayback(true);
+        }
+      });
+      dock.addEventListener('click', function (e) { e.stopPropagation(); });
+      global.addEventListener('click', function () {
+        dock.classList.remove('open');
+        btn.setAttribute('aria-expanded', 'false');
+      });
+    }
+
+    if (closeBtn && dock) {
+      closeBtn.addEventListener('click', function () {
+        dock.classList.remove('open');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      });
+    }
+
+    if (playBtn) {
+      playBtn.addEventListener('click', function () { toggleMusicPlayback(); });
+    }
+
+    if (volSlider && portalMusic) {
+      volSlider.addEventListener('input', function () {
+        portalMusic.setVolume(parseInt(this.value, 10) / 100);
+      });
+    }
+
+    trackBtns.forEach(function (tb) {
+      tb.addEventListener('click', function () {
+        if (!portalMusic) return;
+        var track = this.getAttribute('data-track');
+        portalMusic.setMode(track);
+        if (!portalMusic.enabled) portalMusic.start(track);
+        syncPortalMusicUI();
+      });
     });
+
+    syncPortalMusicUI();
+  }
+
+
+  /* ==========================================================================
+     14) Cinema Hero: Depth Parallax, Ambient Morning Mist/Leaves & Vista <-> 3D X-Ray
+     ========================================================================== */
+  function initCinemaHero() {
+    var heroEl = document.getElementById('hero-stage');
+    var photoLayer = document.getElementById('hero-photo-layer');
+    var ambCanvas = document.getElementById('hero-ambient-canvas');
+    var switchBtns = document.querySelectorAll('#hero-view-switch button');
+    var explodeSlider = document.getElementById('hero-explode');
+    var shaderBtns = document.querySelectorAll('#hero-shader-pills button');
+    var topHeader = document.querySelector('header.top');
+    if (!heroEl) return;
+
+    function syncHeaderScroll() {
+      if (topHeader) topHeader.classList.toggle('scrolled', (global.scrollY || 0) > 48);
+    }
+    syncHeaderScroll();
+    global.addEventListener('scroll', syncHeaderScroll, { passive: true });
+
+    function setHeroView(mode) {
+      var is3d = (mode === 'xray3d');
+      heroEl.classList.toggle('is-vista', !is3d);
+      heroEl.classList.toggle('is-xray3d', is3d);
+      heroEl.setAttribute('data-cursor', is3d ? '3D ARCH' : 'BEIJIAN');
+      for (var i = 0; i < switchBtns.length; i++) {
+        var active = switchBtns[i].getAttribute('data-hview') === mode;
+        switchBtns[i].classList.toggle('active', active);
+        switchBtns[i].setAttribute('aria-selected', active ? 'true' : 'false');
+      }
+      playWoodTap(is3d ? 240 : 185);
+    }
+
+    for (var bi = 0; bi < switchBtns.length; bi++) {
+      switchBtns[bi].addEventListener('click', function () {
+        setHeroView(this.getAttribute('data-hview'));
+      });
+    }
+    for (var si = 0; si < shaderBtns.length; si++) {
+      shaderBtns[si].addEventListener('click', function () {
+        if (!heroEl.classList.contains('is-xray3d')) setHeroView('xray3d');
+      });
+    }
+    if (explodeSlider) {
+      explodeSlider.addEventListener('input', function () {
+        if (parseFloat(this.value) > 0.02 && !heroEl.classList.contains('is-xray3d')) {
+          setHeroView('xray3d');
+        }
+      });
+    }
+
+    // Subtle pointer depth parallax on sunlit Hero painting
+    if (photoLayer && !reducedMotion) {
+      var px = 0, py = 0, tx = 0, ty = 0;
+      heroEl.addEventListener('pointermove', function (e) {
+        var r = heroEl.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+        tx = ((e.clientX - r.left) / r.width - 0.5) * -18;
+        ty = ((e.clientY - r.top) / r.height - 0.5) * -11;
+      });
+      heroEl.addEventListener('pointerleave', function () { tx = 0; ty = 0; });
+      (function parallaxTick() {
+        px += (tx - px) * 0.06;
+        py += (ty - py) * 0.06;
+        photoLayer.style.transform = 'translate3d(' + px.toFixed(2) + 'px,' + py.toFixed(2) + 'px,0)';
+        requestAnimationFrame(parallaxTick);
+      })();
+    }
+
+    // Living Atmospheric Canvas: Golden Morning Dust Motes + Gentle Drifting Maple/Tea Leaves
+    if (ambCanvas && !reducedMotion) {
+      var ctx = ambCanvas.getContext('2d');
+      if (!ctx) return;
+      var W = 0, H = 0, dpr = Math.min(2, global.devicePixelRatio || 1);
+      function resizeAmb() {
+        W = heroEl.clientWidth || global.innerWidth;
+        H = heroEl.clientHeight || global.innerHeight;
+        ambCanvas.width = Math.round(W * dpr);
+        ambCanvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resizeAmb();
+      global.addEventListener('resize', resizeAmb);
+
+      var motes = [];
+      for (var m = 0; m < 34; m++) {
+        motes.push({
+          x: Math.random() * W,
+          y: Math.random() * H * 0.85,
+          r: 1.0 + Math.random() * 2.2,
+          vx: 0.14 + Math.random() * 0.22,
+          vy: -0.05 + Math.random() * 0.14,
+          ph: Math.random() * Math.PI * 2,
+          a: 0.14 + Math.random() * 0.28
+        });
+      }
+      var leaves = [];
+      for (var l = 0; l < 18; l++) {
+        var isMaple = l % 3 !== 0;
+        leaves.push({
+          x: W * (0.25 + Math.random() * 0.85),
+          y: Math.random() * H,
+          vx: -0.55 - Math.random() * 0.65,
+          vy: 0.28 + Math.random() * 0.42,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.025,
+          sz: isMaple ? (5.5 + Math.random() * 4.5) : (4.2 + Math.random() * 3.0),
+          col: isMaple ? 'rgba(186, 66, 42, 0.72)' : 'rgba(148, 168, 92, 0.64)',
+          ph: Math.random() * Math.PI * 2
+        });
+      }
+
+      var t0 = performance.now();
+      function drawAmb(now) {
+        requestAnimationFrame(drawAmb);
+        if ((global.scrollY || 0) > H + 120) return;
+        var t = (now - t0) * 0.001;
+        ctx.clearRect(0, 0, W, H);
+
+        for (var i = 0; i < motes.length; i++) {
+          var p = motes[i];
+          p.x += p.vx + Math.sin(t * 0.45 + p.ph) * 0.15;
+          p.y += p.vy + Math.cos(t * 0.35 + p.ph) * 0.12;
+          if (p.x > W + 10) p.x = -10;
+          if (p.y < -10) p.y = H * 0.85;
+          if (p.y > H * 0.92) p.y = 10;
+          var twinkle = 0.55 + 0.45 * Math.sin(t * 1.4 + p.ph);
+          ctx.fillStyle = 'rgba(255, 232, 184,' + (p.a * twinkle).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (var j = 0; j < leaves.length; j++) {
+          var lf = leaves[j];
+          lf.x += lf.vx + Math.sin(t * 0.9 + lf.ph) * 0.28;
+          lf.y += lf.vy + Math.cos(t * 1.1 + lf.ph) * 0.16;
+          lf.rot += lf.vrot;
+          if (lf.x < -20 || lf.y > H + 20) {
+            lf.x = W * (0.55 + Math.random() * 0.52);
+            lf.y = -14 - Math.random() * 60;
+          }
+          ctx.save();
+          ctx.translate(lf.x, lf.y);
+          ctx.rotate(lf.rot);
+          ctx.scale(1, 0.58 + 0.35 * Math.sin(t * 2.0 + lf.ph));
+          ctx.fillStyle = lf.col;
+          ctx.beginPath();
+          ctx.moveTo(0, -lf.sz);
+          ctx.quadraticCurveTo(lf.sz * 0.72, 0, 0, lf.sz);
+          ctx.quadraticCurveTo(-lf.sz * 0.72, 0, 0, -lf.sz);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      requestAnimationFrame(drawAmb);
+    }
   }
 
   document.addEventListener('DOMContentLoaded', function () {
     initSoundButton();
     initPreloader();
     initPortalCurtain();
+    initCinemaHero();
     initCursorAndMagnets();
     initScrollAndLuban();
     initHeroControls();

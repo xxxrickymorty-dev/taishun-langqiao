@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>速查表 · 视觉层级 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  .lesson { max-width: 860px; }
+  ol.ladder { padding-left: 0; list-style: none; counter-reset: lad; margin: 14px 0 0; }
+  ol.ladder li { counter-increment: lad; display: grid; grid-template-columns: 34px 96px 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink-2); align-items: baseline; }
+  ol.ladder li::before { content: counter(lad); font-family: var(--serif); color: var(--accent); font-size: 15px; }
+  ol.ladder b { color: var(--ink); font-weight: 600; font-size: 13.5px; }
+  .checklist { list-style: none; padding: 0; margin: 12px 0 0; }
+  .checklist li { padding: 7px 0 7px 30px; position: relative; font-size: 14.5px; color: var(--ink-2); border-bottom: 1px dashed var(--line); }
+  .checklist li::before { content: ""; position: absolute; left: 2px; top: 13px; width: 13px; height: 13px; border: 1.5px solid var(--faint); border-radius: 2px; }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">速查表 · CHEAT SHEET <span class="no">第 2 章「层级就是一切」</span></div>
+    <h1 class="lesson-title" style="font-size:clamp(26px,4vw,34px);">视觉层级：全部规则与配方</h1>
+    <div class="lesson-meta" style="margin-bottom:34px;">
+      <span>打印友好</span>
+      <span>配套：第 1 课</span>
+      <span>出处见文末</span>
+    </div>
+  </header>
+
+  <div class="rule">
+    <div class="rule-label">总纲</div>
+    <p>动手前先分三级：主要内容 / 次要内容 / 第三级内容。层级 = 让重要的显眼，让次要的退后。</p>
+  </div>
+
+  <h2><span class="secno">01</span>文字层级配方</h2>
+  <div class="recipe">
+    <table>
+      <tr><th style="width:150px;">颜色 · 三档</th><td>深色 → 主内容 · 灰色 → 次内容 · 更浅的灰 → 第三级</td></tr>
+      <tr><th>字重 · 两档</th><td>400（或 500）→ 大部分文字 · 600（或 700）→ 强调文字</td></tr>
+      <tr><th>禁手</th><td>不用 400 以下字重做小字；字号永远守住可读底线，层级交给颜色与字重</td></tr>
+    </table>
+  </div>
+
+  <h2><span class="secno">02</span>彩色背景上的文字</h2>
+  <table class="cheat">
+    <tr><th>场景</th><th>做法</th></tr>
+    <tr><td>彩底上的次要文字</td><td>基于背景色相，手动调低饱和度 / 明度，挑一个新颜色</td></tr>
+    <tr><td>两个坑</td><td>直接用灰色（显脏）· 白色降不透明度（发闷、像禁用、透底）</td></tr>
+  </table>
+
+  <h2><span class="secno">03</span>用弱化来强调</h2>
+  <table class="cheat">
+    <tr><th>症状</th><th>药方</th></tr>
+    <tr><td>激活项怎么调都不突出</td><td>不动它，把未激活项调柔和</td></tr>
+    <tr><td>侧边栏抢主区的戏</td><td>去掉侧边栏的背景色，让内容落在页面背景上</td></tr>
+  </table>
+
+  <h2><span class="secno">04</span>标签：万不得已的选择</h2>
+  <ol class="ladder">
+    <li><b>格式自明</b><span>janedoe@example.com 不用写「邮箱」</span></li>
+    <li><b>上下文自明</b><span>名字下的 “Customer Support” 不用写「部门」</span></li>
+    <li><b>合并标签与值</b><span>“Bedrooms: 3” → “3 bedrooms”；“In stock: 12” → “12 left in stock”</span></li>
+    <li><b>标签作次要内容</b><span>确实要标签时：调小、降对比度、减字重，或三者并用</span></li>
+    <li><b>查询页才强调标签</b><span>用户在「找」标签的技术规格页：标签深、值稍浅</span></li>
+  </ol>
+
+  <h2><span class="secno">05</span>视觉层级 ≠ 文档层级</h2>
+  <div class="prose" style="margin-top:8px;">
+    <p style="font-size:14.5px;">按语义选标签（h1–h3 该用就用，保无障碍），但样式完全由视觉层级决定。区块标题常常更像<em>标签</em>而非标题——小、灰、轻才对；必要时可视觉上完全隐藏。</p>
+  </div>
+
+  <h2><span class="secno">06</span>字重 ↔ 对比度，互相补偿</h2>
+  <table class="cheat">
+    <tr><th>元素太「重」</th><th>降对比度当配重</th></tr>
+    <tr><td>实心图标压过旁边的文字</td><td>给图标一个更柔和的颜色</td></tr>
+    <tr><th style="padding-top:14px;">元素太「轻」</th><th>加字重 / 厚度当配重</th></tr>
+    <tr><td>1px 柔色边框若隐若现</td><td>颜色不变，边框加粗一档</td></tr>
+  </table>
+
+  <h2><span class="secno">07</span>按钮金字塔</h2>
+  <table class="cheat">
+    <tr><th>级别</th><th>样式</th></tr>
+    <tr><td>主要操作</td><td>实心、高对比度背景，一眼可见；一屏只有一个</td></tr>
+    <tr><td>次要操作</td><td>描边样式，或低对比度背景——清晰但不抢眼</td></tr>
+    <tr><td>第三级操作</td><td>做成链接的样子：能发现，不打扰</td></tr>
+    <tr><td>破坏性操作</td><td>默认按次/三级处理；在确认步骤里才升为主要（大、红、粗用在那一步）</td></tr>
+  </table>
+
+  <h2><span class="secno">§</span>交付前自查（6 问）</h2>
+  <ul class="checklist">
+    <li>第一眼看哪里、第二眼看哪里，答得上来吗？</li>
+    <li>文字颜色是否只有三档、字重只有两档？</li>
+    <li>有没有 12px 以下的说明文字在承担正文职能？</li>
+    <li>彩底上的灰字、白色降透明度的字，还在吗？</li>
+    <li>「不够突出」的地方，先试过弱化邻居了吗？</li>
+    <li>一屏之内是否只有一个实心主要按钮？</li>
+  </ul>
+
+  <footer class="lesson-end" style="margin-top:44px;">
+    <a href="../lessons/0001-visual-hierarchy.html">返回第 1 课</a>
+    <a href="../source/02-层级就是一切.md">本章原文</a>
+    <span class="ghost">Refactoring UI 第 2 章 · 中译非官方 · 仅作学习用途</span>
+  </footer>
+
+</article>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>速查表 · 全书一页 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  .lesson { max-width: 860px; }
+  .laws { counter-reset: law; list-style: none; padding: 0; margin: 14px 0 0; }
+  .laws li { counter-increment: law; display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 14px; color: var(--ink-2); line-height: 1.75; }
+  .laws li::before { content: counter(law); font-family: var(--serif); color: var(--accent); }
+  .laws b { color: var(--ink); }
+  .laws .rid { color: var(--faint); font-size: 11px; font-family: var(--mono); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media print { .two-col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">速查表 · CHEAT SHEET <span class="no">全书浓缩 · 打印友好</span></div>
+    <h1 class="lesson-title" style="font-size:clamp(26px,4vw,34px);">Refactoring UI 一页纸</h1>
+    <div class="lesson-meta" style="margin-bottom:34px;">
+      <span>12 条定律</span>
+      <span>7 套配方</span>
+      <span>审计六问</span>
+    </div>
+  </header>
+
+  <h2><span class="secno">A</span>十二定律（每次动手前过一遍）</h2>
+  <ol class="laws">
+    <li><span><b>层级就是工作本身。</b>让重要显得重要，不是修饰。<span class="rid">§2.1</span></span></li>
+    <li><span><b>用弱化来强调。</b>突出不了就压低它的竞争者。<span class="rid">§2.4</span></span></li>
+    <li><span><b>每个值都来自体系。</b>无随手值，无一锤子买卖。<span class="rid">§1.5</span></span></li>
+    <li><span><b>留白从过多开始，往上做减法。</b><span class="rid">§3.1</span></span></li>
+    <li><span><b>组周围的空间必须大于组内的。</b><span class="rid">§3.6</span></span></li>
+    <li><span><b>字号不是唯一的杠杆。</b>两档字重 + 三档文字色撑起几乎所有层级；UI 文字不低于 400。<span class="rid">§2.2</span></span></li>
+    <li><span><b>彩底上不放灰字。</b>手挑同色相的新颜色；不用白+透明度。<span class="rid">§2.3</span></span></li>
+    <li><span><b>语义让位于层级。</b>一页一个主操作；破坏性 ≠ 又大又红。<span class="rid">§2.8</span></span></li>
+    <li><span><b>按语义选元素，按层级定样式。</b>h1 是文档结构决定，不是字号决定。<span class="rid">§2.6</span></span></li>
+    <li><span><b>光从上方来。</b>凸起=亮上沿+下方小锐影；内凹相反。<span class="rid">§6.1</span></span></li>
+    <li><span><b>行长 45–75 字符（20–35em）。</b>行高随行长升、随字号降。<span class="rid">§4.3 §4.5</span></span></li>
+    <li><span><b>永远别只靠颜色。</b>颜色只做第二通道。<span class="rid">§5.7</span></span></li>
+  </ol>
+
+  <div class="two-col" style="margin-top:26px;">
+    <div>
+      <h2 style="margin-top:0;"><span class="secno">B</span>七套配方</h2>
+      <table class="cheat">
+        <tr><th>配方</th><th>值</th></tr>
+        <tr><td>文字层级</td><td>3 色深/灰/浅灰 + 2 字重 400·500/600·700</td></tr>
+        <tr><td>间距阶梯</td><td>4·8·12·16·24·32·48·64·96·128·192·256（16 基准，相邻 ≥25%）</td></tr>
+        <tr><td>字号阶梯</td><td>12·14·16·18·20·24·30·36·48·60·72（手工定，用 px/rem）</td></tr>
+        <tr><td>色阶生长</td><td>500 基色 → 900/100 两端 → 700/300 → 800/600/400/200；离 50% 越远 S 越高；色相旋转 ≤20–30°</td></tr>
+        <tr><td>灰的温度</td><td>暖=加黄橙，冷=加蓝；两端补饱和度</td></tr>
+        <tr><td>五档阴影</td><td>0 1/3 · 0 4/6 · 0 5/15 · 0 10/24 · 0 15/35，零横偏移；双层=大软+小暗，越高贴地影越淡</td></tr>
+        <tr><td>对比度底线</td><td>普通文字 4.5:1 · 大字 3:1；彩底文字转向更亮色相</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2 style="margin-top:0;"><span class="secno">C</span>快速处方</h2>
+      <table class="cheat">
+        <tr><th>症状</th><th>处方</th></tr>
+        <tr><td>「说不上来的乱」</td><td>查 §3.6 组间距，再查 §2.1 三级</td></tr>
+        <tr><td>按钮不显眼</td><td>弱化邻居，别加强它（§2.4）</td></tr>
+        <tr><td>彩底文字脏</td><td>同色相手挑，弃灰弃透明度（§2.3）</td></tr>
+        <tr><td>卡片「中间值」纠结</td><td>阶梯上没有 20px——上或下一档（§1.5.2）</td></tr>
+        <tr><td>读两遍/漏一行</td><td>行长超 75 字符或行高不足（§4.3）</td></tr>
+        <tr><td>色阶两端发灰</td><td>端部提饱和度（§5.4）</td></tr>
+        <tr><td>元素贴地感假</td><td>贴地影没随高度减淡（§6.3.1）</td></tr>
+        <tr><td>界面「吵」</td><td>边框减量：间距 &lt; 背景色 &lt; 阴影 &lt; 边框（§8.5）</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2><span class="secno">D</span>交付前审计六问</h2>
+  <table class="cheat">
+    <tr><td style="width:56%;">1. 第一眼看哪里、第二眼看哪里，答得上来吗？</td><td>层级 §2.1</td></tr>
+    <tr><td>2. 色彩三档、字重两档、字号在阶梯上吗？</td><td>体系 §1.5</td></tr>
+    <tr><td>3. 12px 以下正文 / 彩底灰字 / 白+透明度还在吗？</td><td>可读 §2.3</td></tr>
+    <tr><td>4. 一屏只有一个实心主按钮？破坏性操作按座次处理了吗？</td><td>操作 §2.8</td></tr>
+    <tr><td>5. 每处文字/背景实测过 4.5:1 吗？</td><td>无障碍 §5.6</td></tr>
+    <tr><td>6. 移动端：大元素比小元素缩得更快吗？间距同步归档了吗？</td><td>响应 §3.5</td></tr>
+  </table>
+
+  <h2><span class="secno">E</span>工具箱</h2>
+  <table class="cheat">
+    <tr><td style="width:56%;">配色生长（§5.3.3 全流程）</td><td><code>python ~/.agents/skills/refactoring-ui/scripts/generate_palette.py --base "#xxxxxx"</code></td></tr>
+    <tr><td>对比度校验（4.5:1 / 3:1）</td><td><code>python ~/.agents/skills/refactoring-ui/scripts/check_contrast.py --pair "#前景" "#背景"</code></td></tr>
+    <tr><td>灰度检验（层级体检）</td><td>body 临时加 <code>filter:grayscale(1)</code></td></tr>
+    <tr><td>全页分级审计</td><td>对话里说「帮我审一下 &lt;文件&gt;」→ Workflow D 报告</td></tr>
+  </table>
+
+  <footer class="lesson-end" style="margin-top:44px;">
+    <a href="../index.html">课程目录</a>
+    <a href="hierarchy-cheatsheet.html">层级速查表</a>
+    <span class="ghost">Refactoring UI · 中译非官方 · 仅作学习用途</span>
+  </footer>
+
+</article>
+</body>
+</html>

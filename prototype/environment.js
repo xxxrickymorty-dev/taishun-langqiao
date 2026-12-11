@@ -320,9 +320,22 @@
       return mesh;
     }
 
-    makeRidge(88, 15.0, 4.6, 0.7, PALETTE.mountainNear, PALETTE.mountainNearTop);
-    makeRidge(130, 23.0, 6.8, 2.9, PALETTE.mountainMid, PALETTE.mountainMidTop);
-    makeRidge(172, 33.0, 9.0, 5.1, PALETTE.mountainFar, PALETTE.mountainFarTop);
+    /* 原来这里用三圈固定色山脊环（#7EA1AA / #4F7B76 / #2F5B45），是纯粹的色带剪影。
+     * 换成照片 matte 底板（shared/matte.js），?matte=0 可以切回来看对比。 */
+    var ridgeMeshes = [];
+    if (window.Matte && new URLSearchParams(location.search).get('matte') !== '0') {
+      /* 半径必须小于工坊天空球的 230，否则 matte 在球外会被天空球整个挡住
+       * （第一版用 260，结果只在画面左边缘露出一角）。 */
+      window.Matte.create(THREE, { radius: 200, height: 205, y0: -27 }).then(function (m) {
+        group.add(m);
+        window.__matte = m;
+        if (window.__matteTint) window.__matteTint();
+      });
+    } else {
+      ridgeMeshes.push(makeRidge(88, 15.0, 4.6, 0.7, PALETTE.mountainNear, PALETTE.mountainNearTop));
+      ridgeMeshes.push(makeRidge(130, 23.0, 6.8, 2.9, PALETTE.mountainMid, PALETTE.mountainMidTop));
+      ridgeMeshes.push(makeRidge(172, 33.0, 9.0, 5.1, PALETTE.mountainFar, PALETTE.mountainFarTop));
+    }
 
     /* ---------------------------------------------------------- 3. 两岸 */
     /* 断面在文件头部 terrainY()，这里只按岸别转发，保证地形与石阶同源。 */
@@ -559,82 +572,24 @@
       return 0.90 + rnd() * 0.18;
     }
 
-    // 树干：松与阔叶共用一根单位圆柱
-    var trunkGeo = geo(new THREE.CylinderGeometry(0.18, 0.27, 1, 5, 1));
-    var trunkMat = mat(new THREE.MeshLambertMaterial({ color: PALETTE.trunk }));
-    var trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, plants.length);
-    trunkMesh.name = 'env-trunks';
-    var ti = 0;
-    for (var pi = 0; pi < plants.length; pi++) {
-      var p = plants[pi];
-      var isPine = pines.indexOf(p) !== -1;
-      var trunkH = (isPine ? 1.8 : 1.5) * p.s;
-      dummy.position.set(p.x, p.y + trunkH * 0.5, p.z);
-      dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
-      dummy.scale.set(p.s, trunkH, p.s);
-      dummy.updateMatrix();
-      trunkMesh.setMatrixAt(ti++, dummy.matrix);
+    /* 植被：交叉平面叶簇（shared/flora.js）。叶簇贴图真图优先，没有就程序化兜底。
+     * 原来这里用 ConeGeometry 三层锥 + IcosahedronGeometry 团，是一眼游戏引擎默认素材。 */
+    var floraList = [];
+    for (var fi = 0; fi < plants.length; fi++) {
+      var fp = plants[fi];
+      floraList.push({ x: fp.x, y: fp.y, z: fp.z, s: fp.s, kind: pines.indexOf(fp) !== -1 ? 'pine' : 'broad' });
     }
-    trunkMesh.instanceMatrix.needsUpdate = true;
-    group.add(trunkMesh);
-
-    // 松：三层锥
-    var coneGeo = geo(new THREE.ConeGeometry(1, 1, low ? 5 : 7, 1));
-    var coneMat = mat(new THREE.MeshLambertMaterial({ color: 0xffffff }));
-    var coneMesh = new THREE.InstancedMesh(coneGeo, coneMat, pines.length * 3);
-    coneMesh.name = 'env-pines';
-    var ci = 0;
-    [0, 1, 2].forEach(function (tier) {
-      for (var i2 = 0; i2 < pines.length; i2++) {
-        var tp = pines[i2];
-        var s = tp.s;
-        var base = [1.30, 2.55, 3.65][tier] * s;
-        var hgt = [2.35, 2.05, 1.75][tier] * s;
-        var rad = [1.45, 1.05, 0.66][tier] * s;
-        dummy.position.set(tp.x, tp.y + base + hgt * 0.5, tp.z);
-        dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
-        dummy.scale.set(rad, hgt, rad);
-        dummy.updateMatrix();
-        coneMesh.setMatrixAt(ci, dummy.matrix);
-        instColor.copy(color(THREE, PALETTE.pine)).lerp(color(THREE, PALETTE.pineLight), rnd());
-        instColor.multiplyScalar(instanceColor());
-        coneMesh.setColorAt(ci, instColor);
-        ci++;
-      }
+    var flora = window.Flora.build(THREE, floraList, {
+      texPaths: { broad: ['../shared/tex/leaf_camphor_a.png'] }
     });
-    coneMesh.instanceMatrix.needsUpdate = true;
-    if (coneMesh.instanceColor) coneMesh.instanceColor.needsUpdate = true;
-    group.add(coneMesh);
+    group.add(flora.group);
 
-    // 阔叶：两团二十面体
-    var leafGeo = geo(new THREE.IcosahedronGeometry(1, 0));
-    var leafMat = mat(new THREE.MeshLambertMaterial({ color: 0xffffff }));
-    var leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, broads.length * 2);
-    leafMesh.name = 'env-broadleaf';
-    var li = 0;
-    for (var bi = 0; bi < broads.length; bi++) {
-      var bp = broads[bi];
-      var bs = bp.s;
-      var clumps = [
-        { dx: 0, dy: 2.55, dz: 0, r: 1.75 },
-        { dx: 0.85, dy: 3.05, dz: 0.25, r: 1.10 }
-      ];
-      for (var cj = 0; cj < clumps.length; cj++) {
-        var cl = clumps[cj];
-        dummy.position.set(bp.x + cl.dx * bs, bp.y + cl.dy * bs, bp.z + cl.dz * bs);
-        dummy.rotation.set(rnd() * 0.5, rnd() * Math.PI * 2, rnd() * 0.5);
-        dummy.scale.set(cl.r * bs, cl.r * bs * 0.86, cl.r * bs);
-        dummy.updateMatrix();
-        leafMesh.setMatrixAt(li, dummy.matrix);
-        instColor.copy(color(THREE, PALETTE.broadleaf)).lerp(color(THREE, PALETTE.broadleafLight), Math.pow(rnd(), 1.3));
-        instColor.multiplyScalar(instanceColor());
-        leafMesh.setColorAt(li, instColor);
-        li++;
-      }
-    }
-    leafMesh.instanceMatrix.needsUpdate = true;
-    if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
-    group.add(leafMesh);
+    // 低灌木：复用叶簇几何与材质，把裸坡填起来
+    var leafGeo = window.Flora.clusterGeo(THREE);
+    var leafMat = new THREE.MeshStandardMaterial({
+      map: window.Flora.leafTex(THREE, 'camphor', ['../shared/tex/leaf_camphor_a.png']),
+      alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.86, metalness: 0.0
+    });
 
     // 低灌木：复用阔叶的几何与材质，把裸坡填起来
     var shrubCount = low ? 14 : 26;
@@ -797,6 +752,24 @@
       stats: { triangles: tris, plants: plants.length, drawObjs: group.children.length }
     };
   };
+
+  /* 远山 matte 跟着氛围染色（工坊只有暮霭/晨雾/夜灯三种） */
+  if (!global.__matteTint) {
+    var MATTE_TINT = {
+      dusk:   [0xd9a070, 0.82],
+      dawn:   [0xd8e4e0, 0.94],
+      noon:   [0xffffff, 1.00],
+      night:  [0x2a3f66, 0.34],
+      cosmos: [0x1a1a3a, 0.28]
+    };
+    global.__matteTint = function (mood) {
+      if (!global.__matte || !global.Matte) return;
+      var m = mood || (global.__matteMood || 'dusk');
+      global.__matteMood = m;
+      var t = MATTE_TINT[m] || MATTE_TINT.dusk;
+      global.Matte.setTint(global.__matte, t[0], t[1]);
+    };
+  }
 
   global.BridgeEnv = BridgeEnv;
 })(window);

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 6 课 · 营造层次感 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  /* ---- 本课专属：阴影解剖台 ---- */
+  .shadow-stage { max-width: 460px; margin: 0 auto; padding: 34px 26px 38px; background: var(--paper); border-radius: 3px; }
+  .demo-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 3px;
+    padding: 20px 18px; font-size: 14px; color: var(--ink-2); transition: box-shadow .3s;
+  }
+  .demo-card b { display: block; font-family: var(--serif); font-size: 17px; color: var(--ink); margin-bottom: 4px; }
+  [data-sh="none"] .demo-card { box-shadow: none; }
+  [data-sh="one"]   .demo-card { box-shadow: 0 24px 48px -12px rgba(23,19,15,.30); }
+  [data-sh="two"]   .demo-card { box-shadow: 0 24px 48px -12px rgba(23,19,15,.22), 0 4px 8px rgba(23,19,15,.14); }
+
+  /* ---- 五档高度阶梯 ---- */
+  .elev-row { display: flex; gap: 18px; flex-wrap: wrap; margin: 16px 0 4px; }
+  .elev-row div {
+    flex: 1; min-width: 84px; background: var(--card); border-radius: 3px;
+    padding: 14px 10px 10px; text-align: center; font-size: 11px; letter-spacing: .1em; color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">REFACTORING UI · 设计课 <span class="no">第 6 课 / 共 9 章</span></div>
+    <h1 class="lesson-title">营造层次感</h1>
+    <p class="lede">这一章全部内容其实是<strong>一句话</strong>：光从上方来。凸起、内凹、阴影、高度……全是从这句话推出来的。你的 <code>.shot</code> 已经有一层漂亮的大软影——这一课给它配上它缺的那层「贴地影」，再给按钮一个它从来没有过的「按下」状态。</p>
+    <div class="lesson-meta">
+      <span>约 15 分钟</span>
+      <span>出处：第 6 章「营造层次感」</span>
+      <span>规则编号：§6.1–§6.5</span>
+    </div>
+  </header>
+
+  <h2><span class="secno">§ 1</span>光从上方来（§6.1）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §6.1.1</div>
+    <p>想凸起：<strong>上沿亮、下沿暗、下方投小而锐的影</strong>。想内凹：反过来——顶部有阴影、下沿亮。</p>
+    <p>因为人看屏幕时视线略微向下：凸起的元素只可能看见上沿（受光更亮），看不见下沿。</p>
+  </div>
+
+  <div class="prose">
+    <p>书里的门板例子把物理讲透了：凸起的门板上沿朝向天空受光多所以亮，下沿背光所以暗——大脑据此判定「凸」；内凹的柜门反过来，上沿有檐挡光所以有阴影。界面用的是同一套感知系统，所以<strong>方向不能乱</strong>：给一个本该凸起的元素配「亮下沿+顶影」，它会显得哪里不对但说不出为什么（§6.1.1 的 <em>fails as</em>）。</p>
+    <p>两个细节（§6.1.2）：① 凸起的影要<strong>小而锐</strong>——看看墙上插座下沿的影子，边缘相当清晰，模糊半径几个像素就够；② 上沿的亮色<strong>手挑，别用半透明白</strong>——白会吸走底色的饱和度，和第 2 课 §2.3.a 是同一个坑。内凹的记法（§6.1.3）：下沿亮（负偏移内阴影）、顶上有影（正偏移内阴影），输入框、复选框都适用。</p>
+  </div>
+
+  <h2><span class="secno">§ 2</span>阴影是 z 轴，不是装饰（§6.2）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §6.2</div>
+    <p>先决定元素该待在 z 轴的哪个位置，再配阴影——永远不反过来。</p>
+    <p>影越小越紧 = 只比表面高一点；影越大越软 = 离用户越近、越抓注意力。</p>
+  </div>
+
+  <div class="prose">
+    <p>三个锚点（§6.2.a）：<strong>小影给按钮</strong>（被注意但不抢戏）、<strong>中影给下拉菜单</strong>（悬浮在界面之上）、<strong>大影给弹窗</strong>（要抓住全部注意力）。既然是「轴」，就把它体系化（§6.2.1）——<strong>五档够了</strong>，先定最小和最大，中间大致线性补齐。注意阴影阶梯是<em>线性</em>的，和颜色、间距的二分逻辑不同。</p>
+  </div>
+
+  <div class="recipe">
+    <div class="recipe-label">书中的五档高度 · 适配你的暖黑（不用纯黑）</div>
+    <div class="elev-row">
+      <div style="box-shadow:0 1px 3px rgba(23,19,15,.18)">E1 按钮</div>
+      <div style="box-shadow:0 4px 6px rgba(23,19,15,.18)">E2 悬浮小件</div>
+      <div style="box-shadow:0 5px 15px rgba(23,19,15,.18)">E3 下拉</div>
+      <div style="box-shadow:0 10px 24px rgba(23,19,15,.18)">E4 弹层</div>
+      <div style="box-shadow:0 15px 35px rgba(23,19,15,.18)">E5 弹窗</div>
+    </div>
+    <p style="font-size:12.5px;color:var(--muted);margin:10px 0 0;">全部零横向偏移——光是「从上方来」的阴影语言。基色用你的 --dark（#17130f）而非 #000：阴影也分冷暖（§5.5）。</p>
+  </div>
+
+  <div class="prose">
+    <p>阴影还能表达<strong>交互状态</strong>（§6.2.2）：可拖拽的项在点住时加影——像从列表里被「拿起来」；按钮被按下时减影或去影——像被「按进去」。这是你项目完全缺失的一层信息：<code>.btn</code> 只有 hover 变色，没有 <code>:active</code> 的物理反馈。</p>
+  </div>
+
+  <h2><span class="secno">§ 3</span>双层阴影：各干各的活（§6.3）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §6.3.a</div>
+    <p>第一层：大而软、偏移大、模糊大——模拟直射光投出的影子。<br>第二层：小而暗、偏移小、模糊小——模拟贴地处环境光照不到的影子。</p>
+    <p>越高空，「贴地影」越淡（§6.3.1）：最低档相当明显，最高档几乎不可见。</p>
+  </div>
+
+  <p>用你自己的 <code>.shot</code> 当解剖台——它现在是单层大软影。切到「双层」感受差别：</p>
+
+  <div class="demo">
+    <div class="demo-toolbar" role="group" aria-label="阴影解剖台">
+      <button class="chip" data-set="none" aria-pressed="false">无阴影</button>
+      <button class="chip" data-set="one" aria-pressed="true">单层大软影（现状）</button>
+      <button class="chip" data-set="two" aria-pressed="false">双层（大软 + 贴地）</button>
+      <span class="hint">同一张卡片 · 三种处理</span>
+    </div>
+    <div class="demo-stage" id="sdemo" data-sh="one" style="background:#eee7d8;">
+      <div class="shadow-stage">
+        <div class="demo-card">
+          <b>北涧桥 · 程序化复原</b>
+          实时渲染 · 编木拱上架起廊屋 · 非测绘比例
+        </div>
+      </div>
+    </div>
+    <div class="demo-note" id="s-note">单层影：整体飘着，但贴地边缘发虚——这就是书说的「要么太重、要么边缘糊，没有一档能两全」。</div>
+  </div>
+
+  <div class="prose">
+    <p>双层为什么可控？因为一个 CSS 阴影同时表达两种物理现象（直射投影 + 环境光死角），只能顾一头。拆开之后：大软影保持轻盈柔和，贴地影负责边缘的「实在」。<strong>Tailwind 的默认阴影全是双层，你现在知道那不是玄学。</strong></p>
+  </div>
+
+  <h2><span class="secno">§ 4</span>扁平设计也有层次（§6.4）</h2>
+
+  <div class="prose">
+    <p>你的页面整体是编辑风格的扁平设计，这条格外相关。两个无阴影的层次工具：</p>
+    <ul style="color:var(--ink-2);padding-left:24px;line-height:2.1;">
+      <li><strong>颜色即高度（§6.4.1）</strong>：比背景<em>浅</em> = 浮起；比背景<em>深</em> = 凹陷。你的 <code>.stats</code>/<code>.datagrid</code> 用 <code>--paper-2</code>（比 --paper 浅）做格子底——「浮起」读得出来；<code>.dark</code> 区块的 <code>.frame</code> 用更深的 #0f0c09——「凹槽」读得出来。<strong>又是你已经做对、现在有了名字的东西。</strong></li>
+      <li><strong>实心阴影（§6.4.2）</strong>：零模糊、只垂直偏移的短影——读作图形语言而非光影仿真，扁平风格里给卡片「浮起」感的合法手段：<code>box-shadow: 0 2px 0 rgba(23,19,15,.12)</code>。</li>
+    </ul>
+    <p>重叠（§6.5）也是层次利器：卡片横跨两种背景的交界、元素高出父容器。重叠的图片之间加一圈<strong>和背景同色的「隐形边框」</strong>（§6.5.1），有缝隙才不打架。你的 hero 图卡片横跨 hero 和下一区的交界——已经是重叠构图了。</p>
+  </div>
+
+  <h2><span class="secno">§ 5</span>眼力自测</h2>
+  <p class="prose" style="color:var(--muted);font-size:14px;">不看上文，凭记忆答。</p>
+
+  <div class="quiz" id="quiz">
+
+    <div class="q" data-answer="1">
+      <p class="q-text"><span class="q-no">Q1</span>想做一个「凸起」的元素，正确的光影是？</p>
+      <button class="opt">亮下沿加顶影</button>
+      <button class="opt">亮上沿加底影</button>
+      <button class="opt">上下两边都亮</button>
+      <button class="opt">四周加满柔影</button>
+      <div class="explain"><b>亮上沿 + 下方小而锐的影（§6.1.2）。</b>视线略向下时凸起物只露出受光的上沿；下沿被自身挡住光才有影。同时渲染上下两边 = 画了一个物理上不可能的物体。内凹才是「亮下沿加顶影」（§6.1.3）。</div>
+    </div>
+
+    <div class="q" data-answer="3">
+      <p class="q-text"><span class="q-no">Q2</span>一层影「越大越软」，在 z 轴上意味着？</p>
+      <button class="opt">表示贴得更紧了</button>
+      <button class="opt">只是装饰更强了</button>
+      <button class="opt">元素被按进页面</button>
+      <button class="opt">离用户更近了</button>
+      <div class="explain"><b>离用户越近（§6.2）。</b>小紧影 = 只比表面高一点；大软影 = 悬浮在用户跟前，天然抓注意力。所以先定 z 位置再配影：按钮小影、下拉中影、弹窗大影（§6.2.a）。</div>
+    </div>
+
+    <div class="q" data-answer="0">
+      <p class="q-text"><span class="q-no">Q3</span>双层阴影里那层「小而暗」的贴地影，随高度升高应该？</p>
+      <button class="opt">应该越来越淡</button>
+      <button class="opt">应该越来越重</button>
+      <button class="opt">应该保持不变</button>
+      <button class="opt">应该改成实心</button>
+      <div class="explain"><b>越来越淡（§6.3.1）。</b>它模拟的是环境光照不到的死角——物体抬得越高，这个死角越消失。最高档时几乎不可见；持恒不动的话，悬浮的弹窗看起来像被「钉」在纸上。</div>
+    </div>
+
+    <div class="q" data-answer="2">
+      <p class="q-text"><span class="q-no">Q4</span>扁平设计里给卡片「浮起」感又不破坏扁平，用？</p>
+      <button class="opt">加一层大软影</button>
+      <button class="opt">换一个渐变底色</button>
+      <button class="opt">加短促实心影</button>
+      <button class="opt">换一圈粗边框</button>
+      <div class="explain"><b>零模糊、只垂直偏移的短实心影（§6.4.2）。</b>借了阴影的「位置」语言、扔掉读作写实的「柔软」，所以不破坏扁平。或者用颜色：比背景浅 = 浮起（§6.4.1）。</div>
+    </div>
+
+  </div>
+
+  <h2><span class="secno">§ 6</span>实操：给 .shot 配上贴地影，给按钮一个「按下」（15 分钟）</h2>
+
+  <div class="exercise">
+    <div class="ex-label">HOMEWORK · index.html</div>
+    <h3>三处升级 + 一套五档阴影体系</h3>
+    <div class="ex-meta">改完这一课，你的页面会第一次有「按下去」的手感。</div>
+    <ol>
+      <li>在 <code>:root</code> 定义五档阴影（E1–E5，基色用 <code>#17130f</code>，零横向偏移，照本课配方）。</li>
+      <li><code>.shot</code> 的 <code>box-shadow: 0 24px 60px -36px rgba(33,26,20,.55)</code> 换成双层：<code>var(--e4), var(--e1)</code> 的形式——大软影保住原来的飘逸，贴地影补回边缘的实在。</li>
+      <li>给 <code>.btn</code> 和 <code>.herocta</code> 加状态：<code>.btn{ box-shadow:var(--e1) }</code>，<code>.btn:active{ box-shadow:none; transform:translateY(1px) }</code>——按下去，按钮「沉进」页面。</li>
+      <li>给 <code>.seal</code>/<code>.seal3</code> 的上沿加一条手挑的亮色内高光（<code>inset 0 1px 0</code> + 一个比红底亮的手挑暖红，别用半透明白）——小剂量，§6.1.4 说的「别玩过头」的边界就在这。</li>
+      <li>检查你有没有给任何元素配上「向上或向侧偏移」的影——那是 §6.1.1 的红灯。</li>
+      <li>回对话说一句：按着 .btn 不放时，有没有一种「物理按钮」的感觉了。</li>
+    </ol>
+    <details>
+      <summary>卡住了再看 · 提示</summary>
+      <p>① .seal 的内高光取色：从 #a63a2e 往亮处走一档（--accent-400 #cb754f 附近）再降点饱和度，比 #fff 掺进去更稳。② .herocta 压在图片上，它的影可以比 .btn 高一档（E2）——它在 z 轴上本来就更高。③ 双层影合不合，开关着对比：先只留单层看一次，再加第二层看一次。</p>
+    </details>
+  </div>
+
+  <div class="ask">
+    <b>随时问我。</b>下一课第 7 章「图片的运用」+ 第 8 章「收尾打磨」合讲——两章都短，而且讲的是同一件事：最后那 10% 的精致度。你的 hero 图、边框、徽标、空状态都会在那一课过一遍。说「下一课」继续。
+  </div>
+
+  <footer class="lesson-end">
+    <a href="../source/06-营造层次感.md">本章原文（中译全文）</a>
+    <a href="../lessons/0005-color.html">上一课</a>
+    <a href="../lessons/0007-images-finishing.html">下一课 · 图片与收尾</a>
+  </footer>
+
+</article>
+
+<script>
+  // 阴影解剖台
+  var sdemo = document.getElementById('sdemo');
+  var snote = document.getElementById('s-note');
+  var snotes = {
+    none: '无阴影：卡片全靠边框和纸色差「浮」着——扁平成立，但没有 z 轴信息。',
+    one:  '单层影：整体飘着，但贴地边缘发虚——这就是书说的「要么太重、要么边缘糊，没有一档能两全」。',
+    two:  '双层：大软影负责「离表面多远」，小紧影负责「贴地处有多实在」。两层各干各的，都轻盈。'
+  };
+  document.querySelectorAll('.demo-toolbar .chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.demo-toolbar .chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      chip.setAttribute('aria-pressed', 'true');
+      sdemo.dataset.sh = chip.dataset.set;
+      snote.textContent = snotes[chip.dataset.set];
+    });
+  });
+
+  // 测验
+  document.querySelectorAll('#quiz .q').forEach(function (q) {
+    var answer = parseInt(q.dataset.answer, 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function (opt, i) {
+      opt.addEventListener('click', function () {
+        opts.forEach(function (o) { o.disabled = true; });
+        opts[answer].classList.add('correct');
+        if (i !== answer) opt.classList.add('wrong');
+        explain.classList.add('show');
+      });
+    });
+  });
+</script>
+</body>
+</html>

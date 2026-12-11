@@ -1,0 +1,351 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>编梁 · 北涧桥 — 交互原型</title>
+<style>
+  :root{
+    --bg:#14110f;
+    --ink:#e9dfcd;
+    --ink-2:#b3a48d;
+    --ink-3:#7c7061;
+    --line:rgba(233,223,205,.16);
+    --accent:#d75b3c;
+    --wood:#c9b28e;
+    --wood-2:#a9704f;
+    --serif:"Source Han Serif SC","Noto Serif SC","Songti SC","SimSun",serif;
+    --sans:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+    --sat:0px;--sar:0px;--sab:0px;--sal:0px;   /* Chrome 61 基线 */
+  }
+  @supports (top: env(safe-area-inset-top, 0px)){
+    :root{
+      --sat:var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+      --sar:var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+      --sab:var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+      --sal:var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+    }
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:var(--sans);overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{position:fixed;top:0;right:0;bottom:0;left:0;}
+  #app canvas{touch-action:none;}
+  html,body{overscroll-behavior:none;}
+  #vig{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 55%, rgba(10,7,5,.22) 100%);}
+  canvas{display:block;}
+
+  header{
+    position:fixed;top:0;left:0;right:0;
+    padding:22px 30px 0;
+    padding-top:calc(22px + var(--sat));
+    padding-right:calc(30px + var(--sar));
+    padding-left:calc(30px + var(--sal));
+    display:flex;align-items:flex-start;pointer-events:none;z-index:5;
+    background:linear-gradient(to bottom, rgba(10,14,14,.55), rgba(10,14,14,0));
+  }
+  header > * + *{margin-left:16px;}
+  .supports-flex-gap header{gap:16px;}
+  .supports-flex-gap header > * + *{margin-left:0;}
+  .brand{font-family:var(--serif);font-size:18px;letter-spacing:.14em;}
+  .brand em{font-style:normal;color:var(--accent);}
+  .sub{font-size:10.5px;letter-spacing:.18em;color:var(--ink-3);margin-top:5px;}
+  .spacer{flex:1;}
+  .tool{
+    pointer-events:auto;font-family:var(--sans);font-size:11px;letter-spacing:.08em;
+    color:var(--ink-2);background:transparent;border:1px solid var(--line);
+    border-radius:2px;padding:7px 12px;cursor:pointer;transition:.18s;
+  }
+  .tool:hover{color:var(--ink);border-color:rgba(233,223,205,.4);}
+
+  #hud{
+    position:fixed;
+    left:calc(30px + var(--sal));
+    bottom:calc(30px + var(--sab));
+    z-index:5;width:340px;max-width:calc(100vw - 60px);
+    pointer-events:none;
+    background:rgba(12,16,15,.55);padding:14px 16px 15px;border-radius:3px;
+  }
+  #hud,#legend{transition:opacity .6s;}
+  body:not(.playing) #hud, body:not(.playing) #legend{opacity:0;pointer-events:none;}
+  .ticks{display:flex;flex-wrap:wrap;margin-bottom:16px;}
+  .ticks i{margin-right:3px;}
+  .supports-flex-gap .ticks{gap:3px;}
+  .supports-flex-gap .ticks i{margin-right:0;}
+  .ticks i{display:block;flex:none;width:10px;height:2px;background:rgba(233,223,205,.18);transition:.4s;}
+  .ticks i.done{background:var(--accent);}
+  .ticks i.now{background:var(--ink);}
+  .stepnum{font-size:10px;letter-spacing:.22em;color:var(--accent);margin-bottom:7px;}
+  .stepname{font-family:var(--serif);font-size:23px;line-height:1.3;margin-bottom:7px;}
+  .hint{font-size:13px;line-height:1.8;color:#c4b6a0;max-width:330px;}
+
+  .know{
+    display:none;font-size:11.5px;line-height:1.7;color:#a89a86;
+    max-width:330px;margin-top:8px;padding-left:9px;border-left:1px solid var(--accent);
+  }
+  .know.show{display:block;}
+
+  #tip{
+    position:fixed;left:0;top:0;z-index:4;transform:translate(-50%,-115%);will-change:transform;
+    font-size:10.5px;letter-spacing:.12em;color:#f0e6d4;
+    background:rgba(20,17,15,.82);border:1px solid rgba(215,91,60,.55);
+    padding:5px 10px;border-radius:2px;pointer-events:none;white-space:nowrap;
+    opacity:0;transition:opacity .18s;
+  }
+  #tip.show{opacity:1;}
+  #autoBtn{position:fixed;left:50%;bottom:calc(34px + var(--sab));transform:translateX(-50%);z-index:6;display:none;}
+  #autoBtn.show{display:block;}
+
+  #legend{
+    position:fixed;right:30px;top:78px;bottom:auto;z-index:5;font-size:11px;
+    color:var(--ink-3);line-height:2;text-align:right;pointer-events:none;
+    background:rgba(20,17,15,.55);padding:10px 12px;border-radius:2px;
+
+  }
+  #legend b{display:inline-block;width:9px;height:9px;border-radius:1px;margin-right:7px;vertical-align:0;}
+  #legend .note{display:block;margin-top:10px;font-size:9.5px;letter-spacing:.08em;color:#5e554a;}
+
+  #views{
+    position:fixed;
+    right:calc(30px + var(--sar));
+    bottom:calc(30px + var(--sab));
+    z-index:6;
+    display:none;align-items:center;flex-wrap:wrap;
+    background:rgba(20,17,15,.72);border:1px solid var(--line);
+    padding:8px 10px;border-radius:2px;
+  }
+  #views.show{display:flex;}
+  #views > * + *{margin-left:4px;}
+  .supports-flex-gap #views{gap:4px;}
+  .supports-flex-gap #views > * + *{margin-left:0;}
+  #views .vlabel{font-size:9px;letter-spacing:.16em;color:var(--ink-3);margin-right:5px;}
+  #views button{
+    font-family:var(--sans);font-size:10.5px;letter-spacing:.06em;
+    color:var(--ink-3);background:transparent;border:1px solid transparent;
+    padding:5px 8px;border-radius:1px;cursor:pointer;transition:.15s;
+  }
+  #views button:hover{color:var(--ink);}
+  #views button.on{color:var(--ink);border-color:rgba(215,91,60,.65);}
+  #views .vsep{width:1px;height:14px;background:var(--line);margin:0 3px;}
+
+  #toast{
+    position:fixed;left:50%;bottom:92px;z-index:9;
+    transform:translateX(-50%) translateY(8px);
+    background:rgba(20,17,15,.92);border:1px solid rgba(215,91,60,.5);
+    color:var(--ink);font-size:12px;letter-spacing:.04em;line-height:1.6;
+    padding:9px 15px;border-radius:2px;max-width:78vw;text-align:center;
+    opacity:0;pointer-events:none;transition:.3s;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  #cta{
+    position:fixed;left:50%;bottom:calc(34px + var(--sab));transform:translateX(-50%);z-index:6;
+    opacity:0;pointer-events:none;transition:.3s;
+  }
+  #cta.show{opacity:1;pointer-events:auto;}
+  #cta button{
+    font-family:var(--sans);font-size:13px;letter-spacing:.1em;color:var(--ink);
+    background:rgba(20,17,15,.7);border:1px solid rgba(233,223,205,.45);
+    padding:13px 26px;border-radius:2px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    transition:.18s;
+  }
+  #cta button:hover{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+
+  .veil{
+    position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;align-items:center;justify-content:flex-start;
+    background:rgba(12,10,8,.52);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+    transition:opacity .6s ease;padding:30px 30px 30px 8vw;
+  }
+  .veil.hide{opacity:0;pointer-events:none;}
+  #end{background:rgba(12,10,8,.42);}
+  .card{max-width:470px;width:100%;position:relative;isolation:isolate;}
+  .card::before{content:'';position:absolute;top:-52px;right:-90px;bottom:-52px;left:-74px;z-index:-1;background:radial-gradient(ellipse at 45% 44%, rgba(8,7,5,.78) 0%, rgba(8,7,5,.5) 52%, rgba(8,7,5,0) 78%);filter:blur(7px);}
+  .kicker{font-size:10px;letter-spacing:.26em;color:var(--accent);margin-bottom:20px;}
+  .card h1{font-family:var(--serif);font-size:42px;line-height:1.15;font-weight:600;margin:0 0 18px;letter-spacing:.02em;}
+  .card h1 small{display:block;font-size:15px;color:var(--ink-2);letter-spacing:.08em;margin-top:12px;font-weight:400;}
+  .card p{font-size:13px;line-height:1.9;color:var(--ink-2);margin:0 0 12px;}
+  .card .rule{height:1px;background:var(--line);margin:24px 0;}
+  .card button{
+    font-family:var(--sans);font-size:13px;letter-spacing:.12em;color:var(--bg);
+    background:var(--ink);border:1px solid var(--ink);border-radius:2px;
+    padding:14px 28px;cursor:pointer;margin-top:10px;transition:.18s;
+  }
+  .card button:hover{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .card button.ghost{background:transparent;color:var(--ink-2);border-color:var(--line);margin-left:10px;}
+  .card button.ghost:hover{background:transparent;color:var(--ink);border-color:rgba(233,223,205,.5);}
+
+  #quizQ{font-family:var(--serif);font-size:23px;line-height:1.5;font-weight:600;margin:0 0 18px;}
+  #quizOpts button{
+    display:block;width:100%;text-align:left;margin:7px 0;padding:12px 14px;
+    font-family:var(--sans);font-size:13px;line-height:1.6;color:var(--ink);
+    background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:2px;
+    cursor:pointer;transition:.15s;
+  }
+  #quizOpts button:hover{border-color:var(--ink);}
+  #quizOpts button.ok{border-color:#3e7f5a;color:#a8d8b8;}
+  #quizOpts button.no{border-color:var(--accent);color:#e59a86;}
+  #quizFb{min-height:22px;font-size:12.5px;color:var(--ink-2);line-height:1.8;margin:10px 0 4px;}
+  .quizcard .kicker{margin-bottom:14px;}
+  .meta{display:flex;margin:6px 0 3px;}
+  .meta > * + *{margin-left:30px;}
+  .supports-flex-gap .meta{gap:30px;}
+  .supports-flex-gap .meta > * + *{margin-left:0;}
+  .meta div{font-size:10.5px;letter-spacing:.1em;color:var(--ink-3);}
+  .meta b{display:block;font-family:var(--serif);font-size:29px;color:var(--ink);font-weight:500;letter-spacing:.02em;margin-bottom:3px;}
+  .meta b span{font-size:12px;color:var(--ink-2);font-family:var(--sans);margin-left:2px;}
+
+  #err{
+    position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:none;align-items:center;justify-content:center;
+    background:var(--bg);color:var(--ink-2);font-size:13px;text-align:center;line-height:1.8;
+  }
+
+  @media (max-width:760px){
+    header{padding-top:calc(14px + var(--sat));}
+    header > * + *{margin-left:8px;}
+    .supports-flex-gap header{gap:8px;}
+    .supports-flex-gap header > * + *{margin-left:0;}
+    .brand{font-size:14px;white-space:nowrap;}
+    .sub{display:none;}
+    .tool{padding:8px 7px;font-size:10.5px;letter-spacing:.03em;white-space:nowrap;}
+    #hud{left:calc(14px + var(--sal));bottom:calc(16px + var(--sab));
+         width:calc(100vw - 28px - var(--sal) - var(--sar));
+         padding:12px 14px 13px;}
+    .stepname{font-size:19px;}
+    .hint{font-size:12px;max-width:calc(100vw - 48px);}
+    .know{max-width:calc(100vw - 58px);}
+    #legend{right:14px;left:auto;bottom:auto;top:calc(58px + var(--sat));font-size:10px;padding:8px 10px;}
+    #legend .note{display:none;}
+    .card h1{font-size:30px;}
+    .veil{justify-content:center;padding:20px;backdrop-filter:none;}  /* 手机上 backdrop-filter 很贵 */
+    #views{left:10px;right:10px;top:auto;bottom:calc(184px + var(--sab));
+           justify-content:center;padding:9px 8px;}
+    #views button{padding:9px 12px;}
+    #views .vlabel{display:none;}
+    /* 手机上底部被 HUD 占满，自动入卯挪到屏幕中部（与 CTA 同槽：CTA 在动作步出现，自动入卯在拖拽步出现，互斥） */
+    #autoBtn{top:50%;bottom:auto;transform:translate(-50%,-50%);padding:12px 20px;font-size:12.5px;}
+    #cta button{padding:15px 24px;}
+    #toast{top:calc(126px + var(--sat));bottom:auto;max-width:92vw;}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="vig"></div>
+
+<header>
+  <div>
+    <div class="brand">编梁 <em>·</em> 北涧桥</div>
+    <div class="sub">交互原型 / 编木拱</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="tool" id="galleryBtn">节点图鉴</button>
+  <button class="tool" id="jointBtn">节点 · 开</button>
+  <button class="tool" id="voiceBtn">语音 · 关</button>
+  <button class="tool" id="soundBtn">声音 · 开</button>
+</header>
+
+<div id="hud">
+  <div class="ticks" id="ticks"></div>
+  <div class="stepnum" id="stepNum">01 / 13</div>
+  <div class="stepname" id="stepName">立牛头</div>
+  <div class="hint" id="hint"></div>
+  <div class="know" id="know"></div>
+</div>
+
+<div id="legend">
+  <div><b style="background:#c9b28e"></b>三节苗 · 第一系统</div>
+  <div><b style="background:#a9704f"></b>五节苗 · 第二系统</div>
+  <div><b style="background:#5b5146"></b>牛头 / 横向主梁</div>
+  <div class="note">几何与力流为示意 · 非测绘比例</div>
+</div>
+
+<div id="views">
+  <span class="vlabel">结构视图</span>
+  <button data-view="all" class="on" aria-pressed="true">全部</button>
+  <button data-view="arch" aria-pressed="false">拱架</button>
+  <button data-view="san" aria-pressed="false">三节苗</button>
+  <button data-view="wu" aria-pressed="false">五节苗</button>
+  <button id="sideBtn">侧视</button>
+  <span class="vsep"></span>
+  <button id="forceBtn" aria-pressed="false">力流</button>
+  <button id="breakBtn">抽一根</button>
+</div>
+
+<div id="toast"></div>
+
+<div id="tip">拖动 · 放进红框</div>
+<button id="autoBtn" class="tool">自动入卯</button>
+<div id="cta"><button id="ctaBtn"></button></div>
+
+<div class="veil" id="intro">
+  <div class="card">
+    <div class="kicker">编木拱 · 交互原型 01</div>
+    <h1>短木头，<br>怎么跨过 29 米。<small>北涧桥 · 泰顺泗溪 · 净跨 29 米</small></h1>
+    <p>拖动木料，把三节苗和五节苗编到一起。不用一颗钉子。拖不动就按回车。</p>
+    <p>一共 8 根苗、2 个牛头。拆支架、压桥面、起廊屋，看它能不能自己站住。</p>
+    <div class="rule"></div>
+    <div class="meta">
+      <div><b>51.87<span>m</span></b>全长</div>
+      <div><b>29<span>m</span></b>净跨</div>
+      <div><b>0<span>颗</span></b>铁钉</div>
+    </div>
+    <button id="startBtn">开始编拱</button>
+    <button id="startDetailBtn" class="ghost">匠作模式 · 一根一根来</button>
+  </div>
+</div>
+
+<div class="veil hide" id="end">
+  <div class="card">
+    <div class="kicker">合龙</div>
+    <h1>它自己站住了。<small>8 根短木跨过 29 米，最后压上廊屋。</small></h1>
+    <p>三节苗管跨度，五节苗把它别住，剪刀苗管前后。桥面压上去，节点只会更紧。</p>
+    <p>这就是「顶、别、撑、压」——无钉、无铆、无桥墩。</p>
+    <div class="rule"></div>
+    <div class="meta">
+      <div><b>3<span>+5</span></b>根苗</div>
+      <div><b>2<span>套</span></b>系统</div>
+      <div><b>0<span>颗</span></b>钉</div>
+    </div>
+    <button id="exploreBtn">看结构</button>
+    <button id="againBtn" class="ghost">再编一次</button>
+    <button id="quizBtn" class="ghost">小测验</button>
+    <button id="endGalleryBtn" class="ghost">节点图鉴</button>
+  </div>
+</div>
+
+<div class="veil hide" id="quiz">
+  <div class="card quizcard">
+    <div class="kicker" id="quizKicker">知识小测 · 1 / 3</div>
+    <h1 id="quizQ"></h1>
+    <div id="quizOpts"></div>
+    <p id="quizFb"></p>
+    <button id="quizNext">下一题</button>
+    <button id="quizClose" class="ghost">回到桥</button>
+  </div>
+</div>
+
+<div id="err">此环境暂无法初始化 3D 渲染。<br>请更新小红书 App 或更换设备后重试。</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="copy.js"></script>
+<script src="audio.js"></script>
+<script src="environment.js"></script>
+<script src="joints.js"></script>
+<script src="stairs.js"></script>
+<script src="bridgehead.js"></script>
+<script src="interior.js"></script>
+<script src="precision-roof.js"></script>
+<script src="precision-materials.js"></script>
+<script src="copy-detail.js"></script>
+<script src="joint-gallery.js"></script>
+<script src="./app.js"></script>
+
+</body>
+</html>

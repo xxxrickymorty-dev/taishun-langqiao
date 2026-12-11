@@ -1,0 +1,16 @@
+{
+ "name": "night",
+ "width": 1024,
+ "height": 512,
+ "channels": 3,
+ "dtype": "float16",
+ "sunU": 0.3348,
+ "sunV": 0.63824,
+ "elevDeg": 24.88,
+ "aerosol": 1.2,
+ "sunRatio": 45.0,
+ "skyMedian": 0.00619,
+ "finalPeak": 0.301,
+ "renderSec": 0.46,
+ "bytes": 3145728
+}

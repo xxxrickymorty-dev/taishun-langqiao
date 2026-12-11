@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 5 课 · 色彩的运用 — Refactoring UI 设计课</title>
+<link rel="stylesheet" href="../assets/shared.css">
+<style>
+  /* ---- 本课专属：色阶展示 ---- */
+  .ramp { display: flex; border-radius: 3px; overflow: hidden; border: 1px solid var(--line); margin: 14px 0 6px; }
+  .ramp div { flex: 1; height: 58px; position: relative; }
+  .ramp div span {
+    position: absolute; left: 0; right: 0; bottom: 4px; text-align: center;
+    font-size: 10px; letter-spacing: .08em; font-family: var(--mono);
+  }
+  .ramp .dk span { color: rgba(255,255,255,.85); }
+  .ramp .lt span { color: rgba(33,27,20,.6); }
+  .ramp-cap { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 18px; }
+  .ramp div.flash { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
+
+  /* ---- 本课专属：翻转对比演示 ---- */
+  .alert-demo { max-width: 460px; margin: 0 auto; border-radius: 3px; padding: 16px 18px; font-size: 14px; line-height: 1.8; transition: .25s; }
+  .alert-demo .a-t { font-weight: 600; font-size: 13.5px; letter-spacing: .04em; margin-bottom: 2px; }
+  [data-alert="dark"]  .alert-demo { background: #85231b; color: #fff; }
+  [data-alert="light"] .alert-demo { background: #fff3eb; color: #620e09; }
+</style>
+</head>
+<body>
+<article class="lesson">
+
+  <header>
+    <div class="kicker">REFACTORING UI · 设计课 <span class="no">第 5 课 / 共 9 章</span></div>
+    <h1 class="lesson-title">色彩的运用</h1>
+    <p class="lede">这一课是你的项目收获最大的一课：用技能里的配色脚本给印章红 <code>#a63a2e</code> 长出一条完整的九档色阶；顺便，脚本帮你查出了第一个真正的<strong>无障碍问题</strong>——你的 <code>--muted</code> 对比度只有 3.50:1，不及格。</p>
+    <div class="lesson-meta">
+      <span>约 18 分钟</span>
+      <span>出处：第 5 章「色彩的运用」</span>
+      <span>规则编号：§5.1–§5.7</span>
+    </div>
+  </header>
+
+  <h2><span class="secno">§ 1</span>把 hex 换成 HSL（§5.1）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §5.1</div>
+    <p>思考和调色用 HSL，交付才转 hex。HSL 的三个轴就是眼睛感知颜色的三个轴。</p>
+    <p>色相 H 是色轮位置（0° 红 / 120° 绿 / 240° 蓝）；饱和度 S 是浓淡（0% 时色相失效）；明度 L 是黑白程度（50% 是最纯正的色）。</p>
+  </div>
+
+  <div class="prose">
+    <p>为什么这条是一切的前提？因为本章后面所有规则都用 HSL 表述——「同色变浅」在 HSL 里是「同 H、同 S、升 L」，一句话的事；在 hex 里根本没法说。你的印章红 <code>#a63a2e</code> 换算过来是 <code>hsl(6, 57%, 42%)</code>——一眼就能看出它是「暖红、中浓、偏深」，当按钮底色正合适。</p>
+    <p>一个工程注意点（§5.1.1）：设计软件常用 <strong>HSB</strong>，浏览器只认 <strong>HSL</strong>——HSB 的 100% 亮度对应 HSL 的 50% 明度，抄数值前先搞清坐标系。</p>
+  </div>
+
+  <h2><span class="secno">§ 2</span>提前把色阶定好（§5.2–§5.3）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §5.3</div>
+    <p>色阶提前定好，用时从中挑选。永远不要用 lighten()/darken() 在调用点现场算色。</p>
+    <p>流程：选基色（500）→ 按用途选两端（900 文字 / 100 染色背景）→ 二分补齐（700/300，再 800/600/400/200）。</p>
+  </div>
+
+  <div class="prose">
+    <p>为什么「现场算色」是陷阱？第一，每个调用点传入的量都略有不同，最后你会得到 <em>35 个略微不同、却看起来一模一样的蓝</em>——有系统的形式，没有系统的约束。第二，lighten()/darken() 只动明度，正好撞上 §5.4 的坑：算出来的色阶发灰发白。</p>
+    <p>这就是你装的 refactoring-ui 技能里那个配色脚本干的事——它把书里的流程写成了代码。这是它给你的 <code>#a63a2e</code> 长出来的完整色阶（注意看：越靠两端饱和度越高、浅端色相向橙色转了 20°——脚本在执行 §5.4 和 §5.4.2）：</p>
+  </div>
+
+  <div class="recipe">
+    <div class="recipe-label">你的印章红色阶 · generate_palette.py --base "#a63a2e"</div>
+    <div class="ramp">
+      <div class="lt" style="background:#fff3eb"><span>100</span></div>
+      <div class="lt" style="background:#fbcda9"><span>200</span></div>
+      <div class="lt" style="background:#e4a87b"><span>300</span></div>
+      <div class="lt" style="background:#cb754f"><span>400</span></div>
+      <div class="dk" style="background:#a63a2e"><span>500</span></div>
+      <div class="dk" style="background:#952e24"><span>600</span></div>
+      <div class="dk" style="background:#85231b"><span>700</span></div>
+      <div class="dk" style="background:#731812"><span>800</span></div>
+      <div class="dk" style="background:#620e09"><span>900</span></div>
+    </div>
+    <div class="ramp-cap">100 提示框染色背景 · 500 按钮 · 700 悬停 · 900 彩底文字</div>
+  </div>
+
+  <div class="prose">
+    <p>数量参考（§5.2）：灰色 8–10 档、主色 5–10 档、强调色按语义各几档。别追加档位（§5.3.5）——微调现有档位随便，<em>加</em>新档位就是拆系统的墙。</p>
+  </div>
+
+  <h2><span class="secno">§ 3</span>别让明度毁掉饱和度（§5.4）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §5.4</div>
+    <p>明度偏离 50% 时，把饱和度提上去——否则色阶两端发灰发白。</p>
+    <p>还不够用？旋转色相：变亮朝 60°/180°/300° 转，变暗朝 0°/120°/240° 转，幅度别超过 20–30°。</p>
+  </div>
+
+  <div class="prose">
+    <p>原理是<strong>感知亮度</strong>：每个色相天生就有自己的明暗——同样 HSL 明度下，黄就是比蓝看着亮（公式 √(0.299r²+0.587g²+0.114b²)/255）。所以想提亮一个颜色，除了加明度，还可以把色相往更亮的色相那边转——<strong>饱和度不掉</strong>，颜色不发闷。深端同理：黄色阶往橙色转，深档是「温暖饱满」而不是「闷褐」。</p>
+    <p>这条和第 2 课 §2.3（彩底文字手挑颜色）是同一枚硬币的两面：那一条解决「层级」，这一条解决「不脏」。</p>
+  </div>
+
+  <h2><span class="secno">§ 4</span>灰色不一定是灰的（§5.5）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §5.5 / §5.5.1</div>
+    <p>好界面里的灰大多带饱和度：偏蓝则冷，偏黄橙则暖——像灯泡的冷暖白。</p>
+    <p>决定一次，全灰阶执行，两端补偿饱和度，否则中段暖、两端灰，温度不成立。</p>
+  </div>
+
+  <div class="prose">
+    <p>你的项目在这条上是满分作业：<code>--muted #8a7c6c</code>、<code>--line #d8cdb9</code>、<code>--dark #17130f</code>——全都是带暖橙底的「灰」，整页纸张气质就是它们给的。Tailwind 里的 stone（暖）/slate（冷）之分就是这条规则的成品。<strong>你现在知道你为什么做对了</strong>。</p>
+  </div>
+
+  <h2><span class="secno">§ 5</span>无障碍不等于难看（§5.6）</h2>
+
+  <div class="rule">
+    <div class="rule-label">规则 · §5.6</div>
+    <p>WCAG 底线：普通文字（≈18px 以下）对比度 ≥ <strong>4.5:1</strong>；大字 ≥ <strong>3:1</strong>。</p>
+    <p>不达标时别急着把背景压黑——翻转对比或旋转色相，往往更优雅。</p>
+  </div>
+
+  <div class="prose">
+    <p>脚本校验你项目的三组真实组合，结果：</p>
+  </div>
+
+  <div class="recipe">
+    <div class="recipe-label">你的项目 · check_contrast.py 实测</div>
+    <table>
+      <tr><th style="width:44%;">组合</th><th>结果</th></tr>
+      <tr><td><code>--ink-2 #5c5044</code> 文字 / <code>--paper</code> 底</td><td style="color:var(--good);font-weight:600;">PASS · 6.76:1</td></tr>
+      <tr><td><code>#f4e9d6</code> 文字 / <code>--dark #17130f</code> 底</td><td style="color:var(--good);font-weight:600;">PASS · 15.37:1</td></tr>
+      <tr><td><code>--muted #8a7c6c</code> 文字 / <code>--paper</code> 底（10–12px 标签在用！）</td><td style="color:var(--bad);font-weight:600;">FAIL · 3.50:1（需 4.5:1）</td></tr>
+    </table>
+  </div>
+
+  <div class="prose">
+    <p><strong>你页面上的每一处 <code>--muted</code> 小字，对比度都不及格。</strong>修法不是把它改深到糊成一团——给第三级内容两个选择：要么从灰阶里取一档更深的（比如 <code>#7a6c5c</code> 一带，实测再定），要么这些标签本来就是装饰性重复信息，字号提到 --t-xs 并保持 --ink-2。实操里用脚本定值，别用眼睛猜。</p>
+    <p>另一个常用手法（§5.6.1）叫<strong>翻转对比</strong>——警告横幅、徽标、标签的万能形状：</p>
+  </div>
+
+  <div class="demo">
+    <div class="demo-toolbar" role="group" aria-label="翻转对比演示">
+      <button class="chip" data-set="dark" aria-pressed="false">深底白字</button>
+      <button class="chip" data-set="light" aria-pressed="true">浅底深字（翻转）</button>
+      <span class="hint">同一个提示 · 两种对比方向</span>
+    </div>
+    <div class="demo-stage" id="ademo" data-alert="light" style="background:#3a332a;">
+      <div class="alert-demo">
+        <div class="a-t">非测绘模型</div>
+        力流用简化三铰拱轴力模型，几何与节点均为示意，不作为修缮依据。
+      </div>
+    </div>
+    <div class="demo-note" id="a-note">浅底（--accent-100）+ 深字（--accent-900）：颜色还在、对比度轻松达标，而且不抢真正主操作的戏。</div>
+  </div>
+
+  <div class="prose">
+    <p>最后一小条（§5.7）：别让颜色当唯一的信息通道——图表区分线条用<strong>同一色相的明暗阶梯</strong>而不是不同色相，状态提示配图标。色盲用户看到的不是「信息打折」，是「信息消失」。</p>
+  </div>
+
+  <h2><span class="secno">§ 6</span>眼力自测</h2>
+  <p class="prose" style="color:var(--muted);font-size:14px;">不看上文，凭记忆答。</p>
+
+  <div class="quiz" id="quiz">
+
+    <div class="q" data-answer="0">
+      <p class="q-text"><span class="q-no">Q1</span>明度偏离 50% 往两端走时，饱和度应该？</p>
+      <button class="opt">跟着提高一档</button>
+      <button class="opt">跟着降低一档</button>
+      <button class="opt">保持原样不变</button>
+      <button class="opt">先降低再提高</button>
+      <div class="explain"><b>提高（§5.4）。</b>HSL 里饱和度的感知效果随明度靠近 0%/100% 而减弱，不变饱和度只动明度，两端就会发灰发白。</div>
+    </div>
+
+    <div class="q" data-answer="2">
+      <p class="q-text"><span class="q-no">Q2</span>彩底上的文字要过 4.5:1，又不能淡成纯白，办法是？</p>
+      <button class="opt">加大字号到 18px</button>
+      <button class="opt">再把背景压暗些</button>
+      <button class="opt">色相转向更亮色</button>
+      <button class="opt">改用纯灰提反差</button>
+      <div class="explain"><b>把色相朝更亮的色相转（§5.6.2）。</b>朝青、品红、黄的方向转 ≤30°，对比度上去了而文字保住颜色——主要和次要文字还能拉开。只用明度的话，达标时已经接近纯白，层级就没了。</div>
+    </div>
+
+    <div class="q" data-answer="1">
+      <p class="q-text"><span class="q-no">Q3</span>想让一组灰色显得「暖」，饱和度往哪边加？</p>
+      <button class="opt">蓝色一边</button>
+      <button class="opt">黄橙一边</button>
+      <button class="opt">绿色一边</button>
+      <button class="opt">品红一边</button>
+      <div class="explain"><b>黄/橙（§5.5.1）。</b>暖灰加黄橙、冷灰加蓝，像灯泡的冷暖白。关键在后半句：浅端深端都要补偿饱和度，否则中段暖、两端灰。你的 #8a7c6c 一族就是暖灰。</div>
+    </div>
+
+    <div class="q" data-answer="3">
+      <p class="q-text"><span class="q-no">Q4</span>图表多条趋势线要区分，对色盲最友好的方案是？</p>
+      <button class="opt">每条换不同色相</button>
+      <button class="opt">全用最鲜艳的</button>
+      <button class="opt">加粗所有线条</button>
+      <button class="opt">同色相明暗阶梯</button>
+      <div class="explain"><b>同一色相的明暗阶梯（§5.7）。</b>分辨明暗远比分辨两种色相容易，还顺便 survives 黑白打印。状态信息同理：颜色只能当第二通道，图标/文字才是主通道。</div>
+    </div>
+
+  </div>
+
+  <h2><span class="secno">§ 7</span>实操：给印章红一条完整的色阶（18 分钟）</h2>
+
+  <div class="exercise">
+    <div class="ex-label">HOMEWORK · index.html + 终端</div>
+    <h3>第一次让脚本替你做设计决策</h3>
+    <div class="ex-meta">这一课开始，你就是「有工具的设计师」了。</div>
+    <ol>
+      <li>跑色阶（就是本课展示的那条）：<code>python ~/.agents/skills/refactoring-ui/scripts/generate_palette.py --base "#a63a2e"</code>。觉得浅端太橙？加 <code>--cap 15</code> 收小色相旋转，重跑。</li>
+      <li>把 100–900 九个值写进 <code>:root</code>：<code>--accent-100</code> 到 <code>--accent-900</code>。</li>
+      <li>接线：<code>.btn:hover</code> 的背景从 <code>--accent</code> 改为 <code>--accent-700</code>（悬停=更深，符合 z 轴直觉）；<code>.seal</code>/<code>.seal3</code> 保持 500。</li>
+      <li>跑对比度校验并修掉 FAIL：<code>python ~/.agents/skills/refactoring-ui/scripts/check_contrast.py --pair "#8a7c6c" "#f3eee3"</code>。给 <code>--muted</code> 找一个及格的替身（提示：往 700–750 方向走，保持暖色相），或者把这类小标签升到 <code>--ink-2</code>。</li>
+      <li>用脚本再校验一对：<code>--accent-700</code> 上白字是否 ≥4.5:1（按钮悬停态）。<code>check_contrast.py --pair "#ffffff" "#85231b"</code></li>
+      <li>回对话贴出你的最终 <code>--muted</code> 替身值和它的对比度比值。</li>
+    </ol>
+    <details>
+      <summary>卡住了再看 · 提示</summary>
+      <p>① 替身 --muted 时别只压明度——记得 §5.5.1，暖灰的饱和度在深端要补偿，否则新灰和旧灰一族对不上。② 若 check_contrast.py 报 --size 相关提示：18px 以上（或 14px 粗体）按大字标准 3:1 算。③ .dark 区块里的次要文字 #b8a892 也可以顺手校验一次，它是「彩底文字」的考题（§5.6.2 用旋转色相的那题）。</p>
+    </details>
+  </div>
+
+  <div class="ask">
+    <b>随时问我。</b>把脚本报错或拿不准的值贴过来，我陪你调。下一课第 6 章「营造层次感」：全部内容其实只有一句话——光从上方来。你的 .shot 已经有一层大软影了，下节课给它配上它缺的那层「贴地影」。说「下一课」继续。
+  </div>
+
+  <footer class="lesson-end">
+    <a href="../source/05-色彩的运用.md">本章原文（中译全文）</a>
+    <a href="../lessons/0004-typography.html">上一课</a>
+    <a href="../lessons/0006-depth.html">下一课 · 营造层次感</a>
+  </footer>
+
+</article>
+
+<script>
+  // 翻转对比演示
+  var ademo = document.getElementById('ademo');
+  var anote = document.getElementById('a-note');
+  var anotes = {
+    dark:  '深底（--accent-700）白字：为了 4.5:1，底色必须深得吓人——结果这块深色横幅抢走了全页注意力，压过真正的主操作（§5.6.1）。',
+    light: '浅底（--accent-100）+ 深字（--accent-900）：颜色还在、对比度轻松达标，而且不抢真正主操作的戏。'
+  };
+  document.querySelectorAll('.demo-toolbar .chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.demo-toolbar .chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      chip.setAttribute('aria-pressed', 'true');
+      ademo.dataset.alert = chip.dataset.set;
+      anote.textContent = anotes[chip.dataset.set];
+    });
+  });
+
+  // 测验
+  document.querySelectorAll('#quiz .q').forEach(function (q) {
+    var answer = parseInt(q.dataset.answer, 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function (opt, i) {
+      opt.addEventListener('click', function () {
+        opts.forEach(function (o) { o.disabled = true; });
+        opts[answer].classList.add('correct');
+        if (i !== answer) opt.classList.add('wrong');
+        explain.classList.add('show');
+      });
+    });
+  });
+</script>
+</body>
+</html>

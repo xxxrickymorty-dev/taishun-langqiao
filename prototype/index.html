@@ -207,8 +207,14 @@
 
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
+<script src="vendor/postprocess.js"></script>
+<script src="../shared/sky-hdr.js"></script>
 <script src="copy.js"></script>
 <script src="audio.js"></script>
+<script src="../shared/tex-loader.js"></script>
+<script src="../shared/flora.js"></script>
+<script src="../shared/matte.js"></script>
+<script src="../shared/model-loader.js"></script>
 <script src="environment.js"></script>
 <script src="joints.js"></script>
 <script src="stairs.js"></script>
@@ -317,6 +323,85 @@
   renderer.shadowMap.needsUpdate = true;
   app.appendChild(renderer.domElement);
   let canvasRect = renderer.domElement.getBoundingClientRect();
+
+  /* ---------------------------------------------------------- 后处理 + HDR 环境光
+   * 后处理管线（HDR bloom / ACES / 暗角 / 胶片颗粒）从大展移植过来；
+   * 环境贴图换成 Blender Cycles 烘焙的等距柱状 HDR 天空。
+   * 两者都用 URL 参数兜底：?post=0 关后处理，?sky=0 关 HDR 环境光。 */
+  const FX_QS = new URLSearchParams(location.search);
+  const USE_POST = FX_QS.get('post') !== '0';
+  const USE_SKY = FX_QS.get('sky') !== '0';
+  /* IBL 强度：r128 没有 scene.environmentIntensity，只能逐材质设 envMapIntensity */
+  const SKY_INTENSITY = parseFloat(FX_QS.get('skyi') || '0.62');
+  let post = null;
+  function ensurePost(){
+    if(!USE_POST || post || !window.ShowcasePostProcess) return;
+    const d = renderer.getPixelRatio();
+    post = new window.ShowcasePostProcess(T, renderer, innerWidth * d, innerHeight * d);
+    post.exposure = 0.92;
+    post.bloomStrength = 0.26;
+    post.bloomThreshold = 0.90;
+  }
+  ensurePost();
+
+  let skyMood = 'dusk';
+  /* 可见天空：原来是一个硬编码白天渐变的 MeshBasicMaterial 球（名字 env-sky），
+   * 不随氛围变化。改用大展那套 360° 全景照片，氛围切换时同步换图。 */
+  const PANO = { dusk: 'dusk', dawn: 'dawn', night: 'night' };
+  const panoCache = {};
+  function applyPano(name){
+    const key = PANO[name];
+    const skyMesh = scene.getObjectByName('env-sky');
+    if(!key || QS_PANO_OFF){ if(skyMesh) skyMesh.visible = true; return; }
+    if(panoCache[key]){
+      scene.background = panoCache[key];
+      if(skyMesh) skyMesh.visible = false;
+      return;
+    }
+    const loader = new T.TextureLoader();
+    loader.load('../showcase/textures/sky_' + key + '.jpg', function(tex){
+      tex.mapping = T.EquirectangularReflectionMapping;
+      tex.encoding = T.sRGBEncoding;
+      panoCache[key] = tex;
+      if(skyMood === name){
+        scene.background = tex;
+        if(skyMesh) skyMesh.visible = false;
+      }
+    }, undefined, function(){ /* 贴图缺失就退回渐变天空 */ });
+  }
+  /* 默认关闭：这张全景是整条溪谷的照片而不是纯天空，直接当背景会被 3D 远山挡住，
+   * 需要先决定远山怎么处理。?pano=1 打开做对比。 */
+  const QS_PANO_OFF = FX_QS.get('pano') !== '1';
+
+  function applySkyIntensity(){
+    scene.traverse(function(o){
+      if(!o.material) return;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      for(var i = 0; i < ms.length; i++){
+        if(ms[i].isMeshStandardMaterial || ms[i].isMeshPhysicalMaterial){
+          ms[i].envMapIntensity = SKY_INTENSITY;
+          ms[i].needsUpdate = true;
+        }
+      }
+    });
+  }
+  function applySky(name){
+    skyMood = name;
+    applyPano(name);
+    if(!USE_SKY || !window.SkyHDR) return Promise.resolve();
+    const hit = window.SkyHDR.get(name);
+    if(hit){ scene.environment = hit.texture; applySkyIntensity(); return Promise.resolve(hit); }
+    return window.SkyHDR.load(T, renderer, '../shared/sky/', name).then(function(env){
+      scene.environment = env.texture;
+      applySkyIntensity();
+      /* 有 IBL 之后半球光/补光要压低，否则环境光被算两遍 */
+      hemi.intensity = 0.12;
+      fill.intensity = 0.18;
+      front.intensity = 0.34;
+      return env;
+    }).catch(function(e){ console.warn('[sky]', name, e.message); });
+  }
+  window.__workshopSky = applySky;
 
   const controls = new T.OrbitControls(camera, renderer.domElement);
   controls.target.set(HOME_CAM.target[0], HOME_CAM.target[1], HOME_CAM.target[2]);
@@ -2904,7 +2989,12 @@
       getHomeCam: homeCam, updateShadows: updateShadows
     });
     const moodArg = QS.get('mood');
-    window.WorkshopFX.setMood((moodArg === 'dawn' || moodArg === 'night' || moodArg === 'dusk') ? moodArg : 'dusk');
+    const moodName = (moodArg === 'dawn' || moodArg === 'night' || moodArg === 'dusk') ? moodArg : 'dusk';
+    window.WorkshopFX.setMood(moodName);
+    applySky(moodName);
+    if(window.__matteTint) window.__matteTint(moodName);
+  } else {
+    applySky('dusk');
   }
   if(QS.has('view')) applyView(QS.get('view'));
   if(QS.has('cf')){
@@ -2939,6 +3029,60 @@
     perfDone = true;
   }
 
+  /* ==================== 电影模式（默认开启，?ui=1 退回工具面板） ====================
+   * 去掉工具 chrome，改为每一步自动运镜：把「拖进红框」变成「跟着镜头看它怎么搭起来」。
+   * 机位按步骤名关键词匹配，所以 14 步速览和 23 步匠作共用一张表。
+   * 节点特写（focusJoint）期间不抢镜头，等它回位后再补上。 */
+  const CINE = !QS.has('ui');
+  if(CINE){
+    document.body.classList.add('cine');
+    controls.autoRotate = false;
+  }
+
+  /* 机位只走两条安全带：河道上方（|x| < 19）或默认机位走廊（z > 18）。
+   * 树都种在 |x| > 20.6，另有两棵近桥的树在 (-21.5, 11.5) 和 (21.4, -8.0)，
+   * 站到 |x| > 20 就会扎进树冠里。 */
+  const CINE_CAMS = [
+    { k: /牛头.*左/,        pos: [ -6, 6.5, 14],  tgt: [-15, 2.8, 0], fov: 40 },
+    { k: /牛头.*右/,        pos: [  6, 6.5, 14],  tgt: [ 15, 2.8, 0], fov: 40 },
+    { k: /三节苗/,          pos: [ -4, 9.0, 34],  tgt: [  0, 4.6, 0], fov: 42 },
+    { k: /五节苗/,          pos: [  5, 7.0, 28],  tgt: [  0, 4.2, 0], fov: 44 },
+    { k: /剪刀苗|横串/,     pos: [  4, 5.4, 12],  tgt: [  7, 4.9, 0], fov: 42 },
+    { k: /拆架/,            pos: [  0, 8.5, 62],  tgt: [  0, 5.0, 0], fov: 38 },
+    { k: /压载/,            pos: [ -8, 10, 22],   tgt: [  0, 6.4, 0], fov: 42 },
+    { k: /铺桥面/,          pos: [  8, 11, 26],   tgt: [  0, 6.6, 0], fov: 42 },
+    { k: /将军柱|立柱/,     pos: [ 10, 12.5, 28], tgt: [  0, 8.2, 0], fov: 42 },
+    { k: /上梁|架檩|铺椽|盖瓦/, pos: [12, 15, 32], tgt: [0, 9.5, 0], fov: 40 },
+    { k: /楼阁/,            pos: [  9, 17.5, 24], tgt: [  0, 12, 0],  fov: 40 }
+  ];
+
+  function cineCamFor(label){
+    for(let i = 0; i < CINE_CAMS.length; i++) if(CINE_CAMS[i].k.test(label || '')) return CINE_CAMS[i];
+    return null;
+  }
+
+  let cineLastStep = -1, cinePending = false;
+  function cineFly(c){
+    tweenVec(camera.position, {x:c.pos[0], y:c.pos[1], z:c.pos[2]}, 1.9, easeInOut);
+    tweenVec(controls.target, {x:c.tgt[0], y:c.tgt[1], z:c.tgt[2]}, 1.9, easeInOut);
+    camera.fov = c.fov;
+    camera.updateProjectionMatrix();
+  }
+  function cineOnStep(){
+    if(state.step === cineLastStep && !cinePending) return;
+    if(cameraFocus){ cinePending = true; return; }      /* 节点特写中，等它回位 */
+    cineLastStep = state.step;
+    cinePending = false;
+    const s = currentStep();
+    const c = cineCamFor(s ? s.label : '');
+    if(c){ cineFly(c); return; }
+    const h = homeCam();                                /* 收尾 / 合龙：回到全景 */
+    tweenVec(camera.position, {x:h.pos[0], y:h.pos[1], z:h.pos[2]}, 2.4, easeInOut);
+    tweenVec(controls.target, {x:h.target[0], y:h.target[1], z:h.target[2]}, 2.4, easeInOut);
+    camera.fov = (h === HOME_PORT) ? 44 : 37;
+    camera.updateProjectionMatrix();
+  }
+
   function animate(){
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), .05);
@@ -2946,6 +3090,7 @@
 
     stepTweens(dt);
     autoQuality(dt);
+    if(CINE) cineOnStep();
     if(!cameraFocus) controls.update();
     if(cfMode === 'braces'){
       bridge.position.z = Math.sin(t * 3.2) * 0.38;
@@ -2988,14 +3133,15 @@
       loadBlock.material.emissiveIntensity = .4 + Math.sin(t*1.6)*.1;
     }
 
-    renderer.render(scene, camera);
+    if(post) post.render(scene, camera, t);
+    else renderer.render(scene, camera);
   }
   animate();
-
   window.addEventListener('resize', function(){
     camera.aspect = innerWidth/innerHeight;
     camera.updateProjectionMatrix();
     applyResolution();
+    if(post) post.setSize(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio());
     canvasRect = renderer.domElement.getBoundingClientRect();
     /* 用户没自己转过视角时，竖↔横切换跟着换机位 */
     const h = homeCam();
@@ -3003,7 +3149,7 @@
     lastHome = h;
   });
 
-  window.__proto = {camera:camera, controls:controls, state:state, setForce:setForce, archForces:archForces, bridge:bridge, renderer:renderer, scene:scene, preview:function(){ return previewGroup; }, setView:applyView, openCert:openCertModal, updateTelemetry:updateTelemetry, setCounterfactual:setCounterfactual, getCounterfactual:function(){ return cfMode; }, setMood:function(m){ if(window.WorkshopFX) window.WorkshopFX.setMood(m); }, flyCam:function(c){ if(window.WorkshopFX) window.WorkshopFX.flyCam(c); }};
+  window.__proto = {camera:camera, controls:controls, state:state, setForce:setForce, archForces:archForces, bridge:bridge, renderer:renderer, scene:scene, preview:function(){ return previewGroup; }, setView:applyView, openCert:openCertModal, updateTelemetry:updateTelemetry, setCounterfactual:setCounterfactual, getCounterfactual:function(){ return cfMode; }, setMood:function(m){ if(window.WorkshopFX) window.WorkshopFX.setMood(m); applySky(m); if(window.__matteTint) window.__matteTint(m); }, getPost:function(){ return post; }, applySky:applySky, flyCam:function(c){ if(window.WorkshopFX) window.WorkshopFX.flyCam(c); }};
 })();
 </script>
 </body>

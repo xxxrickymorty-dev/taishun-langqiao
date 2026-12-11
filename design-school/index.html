@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Refactoring UI 设计课 · 课程目录</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+  .course { max-width: 780px; margin: 0 auto; padding: 56px 24px 110px; }
+  .lesson-list { list-style: none; padding: 0; margin: 26px 0 0; }
+  .lesson-list li { border: 1px solid var(--line); border-radius: 3px; background: var(--card); margin-bottom: 12px; transition: .18s; }
+  .lesson-list li:hover { border-color: var(--muted); }
+  .lesson-list a {
+    display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: baseline;
+    padding: 18px 20px; text-decoration: none; color: inherit;
+  }
+  .lesson-list .l-no { font-family: var(--serif); font-size: 15px; color: var(--accent); letter-spacing: .1em; }
+  .lesson-list .l-t { font-weight: 600; font-size: 16px; color: var(--ink); }
+  .lesson-list .l-t small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 3px; line-height: 1.7; }
+  .lesson-list .l-mark { font-size: 11px; letter-spacing: .16em; color: var(--faint); cursor: pointer; user-select: none; }
+  .lesson-list li.done { border-left: 3px solid var(--good); }
+  .lesson-list li.done .l-mark { color: var(--good); }
+  .progress-line { display: flex; align-items: center; gap: 14px; font-size: 12px; letter-spacing: .14em; color: var(--muted); margin-top: 8px; }
+  .progress-bar { flex: 1; height: 2px; background: var(--line); position: relative; }
+  .progress-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--good); transition: width .3s; }
+  .extra { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 30px; }
+  .extra a { display: block; padding: 14px 18px; border: 1px dashed var(--faint); border-radius: 3px; font-size: 14px; color: var(--ink-2); text-decoration: none; line-height: 1.7; }
+  .extra a:hover { border-color: var(--accent); color: var(--ink); }
+  .extra b { display: block; color: var(--ink); font-size: 14.5px; }
+  @media (max-width: 640px) { .extra { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<article class="course">
+
+  <header>
+    <div class="kicker">REFACTORING UI · 设计课</div>
+    <h1 class="lesson-title">写给会写代码、但没学过设计的你</h1>
+    <p class="lede">九节课走完《Refactoring UI》全书。每课 15 分钟：书里的规则 + 你自己项目的代码当教材 + 一次真实修改。教材以中文非官方译本为底本，规则编号与 refactoring-ui 技能对齐。</p>
+    <div class="progress-line">
+      <span id="p-text">已完成 0 / 9 课</span>
+      <div class="progress-bar"><i id="p-fill" style="width:0%"></i></div>
+      <span>点击「标记完成」记录进度</span>
+    </div>
+  </header>
+
+  <ol class="lesson-list" id="lessons">
+    <li data-id="l1"><a href="lessons/0001-visual-hierarchy.html"><span class="l-no">01</span><span class="l-t">层级就是一切<small>字号不是唯一的旋钮 · 三色二字重配方 · 用弱化来强调 · 你页面的 10px 问题</small></span><span class="l-mark">标记完成</span></a></li>
+    <li data-id="l2"><a href="lessons/0002-color-labels-buttons.html"><span class="l-no">02</span><span class="l-t">彩底文字、标签与按钮金字塔<small>灰显脏白降透 · 标签五级阶梯 · 一页一个主操作</small></span><span class="l-mark">标记完成</span></a></li>
+    <li data-id="l3"><a href="lessons/0003-layout-spacing.html"><span class="l-no">03</span><span class="l-t">布局与间距<small>留白是减出来的 · 间距九档 · 组间必须大于组内</small></span><span class="l-mark">标记完成</span></a></li>
+    <li data-id="l4"><a href="lessons/0004-typography.html"><span class="l-no">04</span><span class="l-t">文字设计<small>字号阶梯 · 行长 45–75 · 行高配平 · 字距两规则</small></span><span class="l-mark">标记完成</span></a></li>
+    <li data-id="l5"><a href="lessons/0005-color.html"><span class="l-no">05</span><span class="l-t">色彩的运用<small>HSL 思维 · 给印章红长出九档色阶 · 灰的冷暖 · 4.5:1</small></span><span class="l-mark">标记完成</span></a></li>
+    <li data-id="l6"><a href="lessons/0006-depth.html"><span class="l-no">06</span><span class="l-t">营造层次感<small>光从上方来 · 五档阴影 · 双层影 · 给按钮一个「按下」</small></span><span class="l-mark">标记完成</span></a></li>
+    <li data-id="l7"><a href="lessons/0007-images-finishing.html"><span class="l-no">07</span><span class="l-t">图片的运用 + 收尾打磨<small>图上文字 · 图标尺寸 · 空状态 · 少用边框</small></span><span class="l-mark">标记完成</span></a></li>
+    <li data-id="l8"><a href="lessons/0008-starting-out.html"><span class="l-no">08</span><span class="l-t">从零开始<small>功能先行 · 灰度先行 · 个性四要素 · 12 项体系 · 设计宪法</small></span><span class="l-mark">标记完成</span></a></li>
+    <li data-id="l9"><a href="lessons/0009-graduation.html"><span class="l-no">09</span><span class="l-t">毕业：审计、发布、持续进阶<small>六章混合终测 · 全页分级审计 · 发到社区收反馈</small></span><span class="l-mark">标记完成</span></a></li>
+  </ol>
+
+  <div class="extra">
+    <a href="reference/hierarchy-cheatsheet.html"><b>速查表 · 视觉层级</b>第 2 章全部规则与配方，打印友好</a>
+    <a href="reference/all-chapters-cheatsheet.html"><b>速查表 · 全书一页</b>12 条定律 + 各章配方 + 审计六问</a>
+    <a href="source/00-术语表.md"><b>术语表（中译规范）</b>字重/留白/字号阶梯……全书统一译法</a>
+    <a href="MISSION.md"><b>学习使命 MISSION.md</b>为什么学、学到什么算成</a>
+  </div>
+
+</article>
+
+<script>
+  var KEY = 'rui-course-progress';
+  var done = JSON.parse(localStorage.getItem(KEY) || '{}');
+  function render() {
+    var n = 0;
+    document.querySelectorAll('#lessons li').forEach(function (li) {
+      var isDone = !!done[li.dataset.id];
+      li.classList.toggle('done', isDone);
+      li.querySelector('.l-mark').textContent = isDone ? '✓ 已完成' : '标记完成';
+      if (isDone) n++;
+    });
+    document.getElementById('p-text').textContent = '已完成 ' + n + ' / 9 课';
+    document.getElementById('p-fill').style.width = (n / 9 * 100) + '%';
+  }
+  document.querySelectorAll('#lessons li').forEach(function (li) {
+    li.querySelector('.l-mark').addEventListener('click', function (e) {
+      e.preventDefault();
+      done[li.dataset.id] = !done[li.dataset.id];
+      localStorage.setItem(KEY, JSON.stringify(done));
+      render();
+    });
+  });
+  render();
+</script>
+</body>
+</html>

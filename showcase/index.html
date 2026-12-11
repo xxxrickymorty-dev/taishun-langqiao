@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>北涧桥 · 虹飞百尺 — 泰顺编木拱三维营造数字大展</title>
-<meta name="description" content="泰顺泗溪北涧桥实时三维数字艺术大展：编木拱结构解构、反宇飞檐、碇步琴桥、实时溪水倒影与四时意境。">
+<title>北涧桥 · 虹飞百尺 — 泰顺编木拱三维声画大展</title>
+<meta name="description" content="泰顺泗溪北涧桥实时三维数字艺术大展：编木拱结构解构、风拂草木、星海太阳系环绕与卡农多声部流光。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='8' width='84' height='84' rx='6' fill='%23c94132'/%3E%3Ctext x='50' y='70' font-size='54' text-anchor='middle' fill='%23f8efe0' font-family='serif'%3E虹%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -12,7 +12,7 @@
 
 <div id="loader">
   <div class="loader-title">北 涧 桥</div>
-  <div class="loader-sub">正在构筑编木拱与泗溪山水 · THREE.JS HDR</div>
+  <div class="loader-sub">正在构筑编木拱、泗溪山水与星海天穹 · THREE.JS HDR</div>
 </div>
 
 <div id="canvas-wrap"></div>
@@ -38,51 +38,58 @@
       <span><b>0</b>颗铁钉</span>
     </div>
     <div class="intro-actions">
-      <button class="btn-primary" id="enter-btn">进入沉浸巡礼</button>
-      <button class="btn-ghost" id="enter-build-btn">观营造演进 ↗</button>
-      <a class="btn-ghost" href="../prototype/index.html" style="text-decoration:none;border-color:rgba(230,180,98,0.5);color:#f7eedc;">亲手编梁工坊 ↗</a>
+      <button class="btn-primary" id="enter-btn">进入三维大展</button>
+      <button class="btn-ghost" id="enter-walk-btn">漫步过桥 · 听知州传说</button>
+      <button class="btn-ghost" id="enter-build-btn">营造演进</button>
     </div>
   </div>
 </div>
 
-<!-- Main Museum-Grade HUD -->
+<!-- Minimalist Museum-Grade Desktop HUD -->
 <div class="hud-shell">
+  <!-- Single-Row Ultra-Slim Top Header (Guaranteed 1 Line!) -->
   <header class="topbar">
     <div class="brand-block">
       <div class="brand-seal">虹</div>
-      <div>
-        <div class="brand-title">北涧桥<em>·</em>泰顺泗溪</div>
-        <div class="brand-meta">51.87m × 29m 编木拱 · 四柱九檩 · 重檐歇山</div>
-      </div>
+      <div class="brand-title">北涧桥<em>·</em>泰顺泗溪</div>
     </div>
 
-    <div class="top-controls">
-      <!-- 4 Time-of-Day Atmospheric Moods -->
-      <div class="pill-group" id="mood-group" aria-label="四时意境">
-        <button class="pill-btn active" data-mood="dusk">暮霭金晖</button>
-        <button class="pill-btn" data-mood="dawn">烟雨清晨</button>
-        <button class="pill-btn" data-mood="noon">青绿正午</button>
-        <button class="pill-btn" data-mood="night">廊桥夜灯</button>
-      </div>
+    <!-- Centered Time-of-Day + Four-Season Dual Pill Bar -->
+    <div class="center-nav-wrap">
+      <nav class="pill-group scene-bar" id="mood-group" aria-label="五境时空">
+        <button class="pill-btn active" data-mood="dusk">暮霭</button>
+        <button class="pill-btn" data-mood="dawn">清晨</button>
+        <button class="pill-btn" data-mood="noon">正午</button>
+        <button class="pill-btn" data-mood="night">夜灯</button>
+        <button class="pill-btn cosmos-pill" data-mood="cosmos" title="太阳与七大行星 360° 环绕悬浮北涧桥">✦ 星海</button>
+      </nav>
+      <nav class="pill-group season-bar" id="season-group" aria-label="春夏秋冬四季">
+        <button class="pill-btn season-btn" data-season="spring" title="春 · 烟雨落花">春</button>
+        <button class="pill-btn season-btn" data-season="summer" title="夏 · 浓荫流萤">夏</button>
+        <button class="pill-btn season-btn active" data-season="autumn" title="秋 · 红枫染霜">秋</button>
+        <button class="pill-btn season-btn" data-season="winter" title="冬 · 廊桥瑞雪">冬</button>
+      </nav>
+    </div>
 
-      <!-- 3 Artistic Shader Render Modes -->
-      <div class="pill-group" id="art-group" aria-label="渲染画风">
-        <button class="pill-btn active" data-art="0">实景</button>
-        <button class="pill-btn" data-art="1">丹青</button>
-        <button class="pill-btn" data-art="2">蓝图</button>
-      </div>
-
-      <button class="icon-btn active" id="hotspot-toggle">考据标点</button>
-      <button class="icon-btn" id="audio-toggle">溪声 · 关</button>
-      <button class="icon-btn" id="showcase-gallery-btn">榫卯图鉴</button>
-      <a class="icon-btn" href="director.html" style="text-decoration:none;">60s 导览</a>
-      <a class="icon-btn" href="../prototype/index.html" style="text-decoration:none;border-color:rgba(201,65,50,0.65);color:#ffe2d6;">亲手造桥 ↗</a>
-      <a class="icon-btn" href="../index.html" style="text-decoration:none;">案例志</a>
+    <!-- Right 4 Clean Action Controls -->
+    <div class="top-actions">
+      <button class="icon-btn primary-audio" id="audio-toggle" title="播放/暂停浙南清音 (快捷键 Space)">▶ 采茶舞曲</button>
+      <button class="icon-btn" id="studio-toggle" title="展开/收起右侧声画与结构创作台 (快捷键 C)">创作台</button>
       <button class="icon-btn" id="hide-ui-btn" title="纯净影院模式 (快捷键 H)">纯净</button>
+      <div class="more-wrap">
+        <button class="icon-btn" id="more-menu-btn" aria-haspopup="true" aria-expanded="false">更多 ▾</button>
+        <div class="more-popover" id="more-menu" role="menu">
+          <button class="menu-item" id="hotspot-toggle" role="menuitem">考据标点 · 关</button>
+          <button class="menu-item" id="showcase-gallery-btn" role="menuitem">六式榫卯三维图鉴</button>
+          <a class="menu-item" href="director.html" role="menuitem">60 秒电影导览 ↗</a>
+          <a class="menu-item accent" href="../prototype/index.html" role="menuitem">亲手编梁工坊 ↗</a>
+          <a class="menu-item" href="../index.html" role="menuitem">返回项目案例志 ↗</a>
+        </div>
+      </div>
     </div>
   </header>
 
-  <!-- Hotspot Detail Card -->
+  <!-- Hotspot Detail Card (Cleanly Anchored Left so it Never Collides with Right Studio Drawer!) -->
   <aside id="info-card" aria-live="polite">
     <div class="info-kicker">
       <span id="info-tag">营造考据</span>
@@ -93,54 +100,281 @@
     <div class="info-stat" id="info-stat"></div>
   </aside>
 
-  <!-- Bottom Floating Exhibition Dock -->
-  <div class="bottom-dock">
-    <!-- 6 Curated Cinematic Camera Vantage Points -->
-    <div class="dock-panel">
-      <div class="panel-label">
-        <span>镜头巡礼 · 拖拽自由环视</span>
-        <span class="accent" id="cam-caption">全桥暮色</span>
+  <!-- Unified Collapsible Right-Side Tabbed Studio Drawer (Replaces 2 Heavy Panels!) -->
+  <aside id="studio-drawer" aria-label="声画调色与结构解构创作台">
+    <div class="drawer-head">
+      <div class="drawer-tabs" role="tablist">
+        <button class="d-tab active" data-tab="music" role="tab">声画调色</button>
+        <button class="d-tab" data-tab="arch" role="tab">结构解构</button>
+        <button class="d-tab" data-tab="scene" role="tab">景境画风</button>
       </div>
-      <div class="cam-strip" id="cam-strip">
-        <button class="cam-btn active" data-cam="hero">全桥暮色</button>
-        <button class="cam-btn" data-cam="arch">仰观编拱</button>
-        <button class="cam-btn" data-cam="corridor">穿廊漫步</button>
-        <button class="cam-btn" data-cam="pavilion">飞檐重阁</button>
-        <button class="cam-btn" data-cam="dingbu">碇步溪影</button>
-        <button class="cam-btn" data-cam="aerial">俯瞰双溪</button>
-      </div>
+      <button class="info-close" id="studio-close" aria-label="收起创作台">×</button>
     </div>
 
-    <!-- Interactive Architectural Deconstruction Lab -->
-    <div class="dock-panel lab-panel">
-      <div class="panel-label">
-        <span>结构解构实验室</span>
-        <span class="accent" id="build-stage-label">全桥落成</span>
+    <div class="drawer-body">
+      <!-- TAB 1: Sound & Multicolor Particle Studio -->
+      <div class="tab-pane active" id="tab-music">
+        <div class="sec-label">浙南清音曲目（点击即切）</div>
+        <div class="track-list" id="music-mode-group" role="radiogroup" aria-label="浙南纯音乐曲目选择">
+          <button class="track-btn active" data-music-mode="caicha">
+            <span class="t-dot"></span>
+            <span class="t-name">《采茶舞曲》</span>
+            <small>泰顺东溪 · 默认</small>
+          </button>
+          <button class="track-btn" data-music-mode="duiniao">
+            <span class="t-dot"></span>
+            <span class="t-name">《对鸟》</span>
+            <small>温州非遗民谣</small>
+          </button>
+          <button class="track-btn" data-music-mode="yuzhou">
+            <span class="t-dot"></span>
+            <span class="t-name">《渔舟唱晚》</span>
+            <small>江南丝竹古筝</small>
+          </button>
+          <button class="track-btn" data-music-mode="custom" id="custom-mode-pill" disabled>
+            <span class="t-dot"></span>
+            <span class="t-name">本地音频</span>
+            <small>拖入 MP3/WAV</small>
+          </button>
+        </div>
+        <div class="music-ticker"><span id="music-status">《采茶舞曲》 · 泰顺东溪民乐 · Space 启停</span></div>
+
+        <div class="sec-label mt">音乐视觉形式（双世界分化）</div>
+        <div class="seg-2" id="visual-style-group">
+          <button class="seg-btn active" data-vstyle="natural">自然声景 · 推荐</button>
+          <button class="seg-btn" data-vstyle="particles">古韵浮光</button>
+        </div>
+        <p class="drawer-note" id="vstyle-note">山水四景以水波焦散、3D 落叶微风、体积光柱与万灯波浪呼应乐律；星海模式呈现黑曜单星苏醒与同色流星。</p>
+
+        <div id="particle-color-controls" class="pcc-wrap collapsed">
+        <div class="sec-label mt">古韵浮光预设（宋画矿彩）</div>
+        <div class="cp-presets" id="color-presets">
+          <button class="cp-preset active" data-palette="song_gold"><i style="background:linear-gradient(90deg,#c9a461,#b48248,#6f968a,#ded2bc)"></i>宋韵描金</button>
+          <button class="cp-preset" data-palette="pine_ink"><i style="background:linear-gradient(90deg,#4b756c,#638b96,#b39a68,#98b4a8)"></i>松烟石青</button>
+          <button class="cp-preset" data-palette="lantern_warm"><i style="background:linear-gradient(90deg,#d48d46,#a84434,#c9a66b,#e8d0a2)"></i>廊桥灯火</button>
+          <button class="cp-preset" data-palette="moon_mist"><i style="background:linear-gradient(90deg,#9ab2c6,#b4cbc5,#58728a,#e0d6c2)"></i>寒潭月影</button>
+          <button class="cp-preset" data-palette="peach_rain"><i style="background:linear-gradient(90deg,#d69ca8,#82a38f,#e6d2d6,#c6a678)"></i>烟雨桃花</button>
+          <button class="cp-preset" data-palette="autumn_maple"><i style="background:linear-gradient(90deg,#b54830,#c7863e,#886042,#dfc084)"></i>红枫霜叶</button>
+        </div>
+
+        <div class="sec-label mt">四声部矿彩微调</div>
+        <div class="cp-pickers">
+          <label class="cp-swatch"><input type="color" id="col-v0" value="#c9a461"><span>低音</span></label>
+          <label class="cp-swatch"><input type="color" id="col-v1" value="#b48248"><span>竹笛</span></label>
+          <label class="cp-swatch"><input type="color" id="col-v2" value="#6f968a"><span>古筝</span></label>
+          <label class="cp-swatch"><input type="color" id="col-v3" value="#ded2bc"><span>泛音</span></label>
+        </div>
+
+        <div class="cp-sliders">
+          <div class="cp-slider-row">
+            <span>晕染跨度</span>
+            <input type="range" class="craft-slider" id="cp-rainbow-spread" min="0" max="100" value="5">
+            <b id="cp-rainbow-spread-val">5%</b>
+          </div>
+          <div class="cp-slider-row">
+            <span>流转缓急</span>
+            <input type="range" class="craft-slider" id="cp-rainbow-flow" min="0" max="100" value="3">
+            <b id="cp-rainbow-flow-val">3%</b>
+          </div>
+          <div class="cp-slider-row">
+            <span>矿彩浓淡</span>
+            <input type="range" class="craft-slider" id="cp-saturation" min="40" max="130" value="82">
+            <b id="cp-saturation-val">82%</b>
+          </div>
+          <div class="cp-slider-row">
+            <span>粒子强度</span>
+            <input type="range" class="craft-slider" id="flow-intensity-slider" min="20" max="160" value="95">
+            <b id="flow-intensity-val">95%</b>
+          </div>
+        </div>
+        </div>
+
+        <div class="cp-sliders">
+          <div class="cp-slider-row">
+            <span>律动幅度</span>
+            <input type="range" class="craft-slider" id="cp-bounce" min="0" max="180" value="100">
+            <b id="cp-bounce-val">100%</b>
+          </div>
+        </div>
+
+        <div class="sec-label mt" id="cp-actor-label">八音景物试奏 · 快捷键 1-8</div>
+        <div class="cp-seg-keys" id="seg-test-keys" aria-label="八音景物独立试奏按钮">
+          <button type="button" data-seg="0" title="1 · 西南红枫">1枫</button>
+          <button type="button" data-seg="1" title="2 · 西岸翠竹">2竹</button>
+          <button type="button" data-seg="2" title="3 · 西北古樟">3樟</button>
+          <button type="button" data-seg="3" title="4 · 北涧整桥">4桥</button>
+          <button type="button" data-seg="4" title="5 · 碇步石琴">5琴</button>
+          <button type="button" data-seg="5" title="6 · 东南古樟">6樟</button>
+          <button type="button" data-seg="6" title="7 · 东北红枫">7枫</button>
+          <button type="button" data-seg="7" title="8 · 东岸枫竹">8竹</button>
+        </div>
       </div>
-      <div class="lab-row">
-        <div class="lab-toggles">
+
+      <!-- TAB 2: Architectural Deconstruction & Construction Choreography -->
+      <div class="tab-pane" id="tab-arch">
+        <div class="sec-label">结构视图与运镜</div>
+        <div class="arch-btn-grid">
           <button class="lab-btn" id="xray-btn">编拱透视</button>
           <button class="lab-btn" id="force-btn">力流光脉</button>
           <button class="lab-btn" id="drift-btn">自动运镜</button>
         </div>
-        <div class="slider-group">
-          <span class="slider-label">悬浮解构</span>
-          <input type="range" class="craft-slider" id="explode-slider" min="0" max="100" value="0">
-          <span class="slider-val" id="explode-val">0%</span>
+
+        <div class="cp-sliders">
+          <div class="cp-slider-row">
+            <span>悬浮解构</span>
+            <input type="range" class="craft-slider" id="explode-slider" min="0" max="100" value="0">
+            <b id="explode-val">0%</b>
+          </div>
+        </div>
+
+        <div class="sec-row mt">
+          <span class="sec-label" style="margin:0;">营造演进</span>
+          <span class="stage-badge" id="build-stage-label">全桥落成</span>
+        </div>
+        <div class="build-play-row">
+          <button class="play-btn" id="build-play-btn" title="播放营造演进">▶</button>
+          <input type="range" class="craft-slider" id="build-slider" min="0" max="100" value="100">
+          <b class="mono-val" id="build-val">100%</b>
+        </div>
+
+        <div class="sec-row mt">
+          <span class="sec-label" style="margin:0;">Blender 整桥模型</span>
+          <span class="stage-badge" id="glb-roof-status">检测中…</span>
+        </div>
+        <div class="arch-btn-grid" style="grid-template-columns:1fr 1fr 1fr;">
+          <button class="lab-btn active" id="glb-roof-toggle">整桥 GLB</button>
+          <button class="lab-btn" id="glb-roof-rot">转 90°</button>
+          <button class="lab-btn active" id="glb-bh-toggle" title="切换是否显示两侧桥头屋">桥头屋</button>
+        </div>
+        <p class="drawer-note" id="glb-roof-note" style="margin-top:6px;">正在加载 ../blender/beijian_bridge_full_opt.glb…</p>
+        <div class="cp-sliders">
+          <div class="cp-slider-row">
+            <span>整体缩放</span>
+            <input type="range" class="craft-slider" id="glb-roof-scale" min="60" max="150" value="100">
+            <b id="glb-roof-scale-val">100%</b>
+          </div>
+          <div class="cp-slider-row">
+            <span>高度微调</span>
+            <input type="range" class="craft-slider" id="glb-roof-y" min="-300" max="300" value="0">
+            <b id="glb-roof-y-val">0.00m</b>
+          </div>
+          <div class="cp-slider-row">
+            <span>前后微调</span>
+            <input type="range" class="craft-slider" id="glb-roof-z" min="-300" max="300" value="0">
+            <b id="glb-roof-z-val">0.00m</b>
+          </div>
         </div>
       </div>
-      <div class="lab-row">
-        <button class="play-btn" id="build-play-btn" title="播放营造演进">▶</button>
-        <div class="slider-group">
-          <span class="slider-label">营造演进</span>
-          <input type="range" class="craft-slider" id="build-slider" min="0" max="100" value="100">
-          <span class="slider-val" id="build-val">100%</span>
+
+      <!-- TAB 3: Four Seasons, Backdrop, AI Panorama Skybox & Artistic Filters -->
+      <div class="tab-pane" id="tab-scene">
+        <div class="sec-label">四时季节（可与暮霭/清晨/夜灯自由组合）</div>
+        <div class="seg-2" id="drawer-season-group">
+          <button class="seg-btn" data-season="spring">春 · 烟雨落花</button>
+          <button class="seg-btn" data-season="summer">夏 · 浓荫流萤</button>
+          <button class="seg-btn active" data-season="autumn">秋 · 红枫染霜</button>
+          <button class="seg-btn" data-season="winter">冬 · 廊桥瑞雪</button>
+        </div>
+
+        <div class="sec-label mt">画面风格着色器</div>
+        <div class="seg-3" id="art-group">
+          <button class="seg-btn active" data-art="0">写实光影</button>
+          <button class="seg-btn" data-art="1">青绿丹青</button>
+          <button class="seg-btn" data-art="2">营造蓝图</button>
+        </div>
+
+        <div class="sec-label mt">远景山脉与天穹模式</div>
+        <div class="seg-2" id="pano-mode-group">
+          <button class="seg-btn active" data-pano="full">实景远山 · 推荐</button>
+          <button class="seg-btn" data-pano="hybrid">双层叠影</button>
+          <button class="seg-btn" data-pano="real">泗溪实拍</button>
+          <button class="seg-btn" data-pano="off">程序远山</button>
+        </div>
+        <p class="drawer-note">「实景远山」启用双层 2.5D 高清弧形远山幕布（2048px 锐利山脊 + 镜头视差 + 随四时切换），告别全景球模糊。</p>
+
+        <div class="sec-label mt">星海宇宙天穹样式</div>
+        <div class="seg-3" id="cosmos-bg-group">
+          <button class="seg-btn active" data-cbg="obsidian">黑曜极简</button>
+          <button class="seg-btn" data-cbg="galaxy">银河星云</button>
+          <button class="seg-btn" data-cbg="oriental">国风星图</button>
+        </div>
+
+        <div class="shortcut-box">
+          <div><b>Space</b> 启停乐曲</div>
+          <div><b>C</b> 开关创作台</div>
+          <div><b>1–8</b> 奏八音景物</div>
+          <div><b>M / K</b> 流光 / 律动</div>
+          <div><b>V / F</b> 漫步 / 视角</div>
+          <div><b>WASD</b> 角色行走过桥</div>
+          <div><b>Alt+拖</b> 抚琴划奏</div>
+          <div><b>H</b> 纯净模式</div>
         </div>
       </div>
     </div>
+  </aside>
+
+  <!-- Minimal Walking Tour Bar (Visible ONLY in WASD Walking Mode) -->
+  <div id="walk-hud" aria-live="polite">
+    <span class="wh-badge">漫步游览</span>
+    <span class="wh-keys"><b>WASD</b> 行走 · <b>Shift</b> 疾行 · <b>拖拽</b> 环视</span>
+    <button type="button" class="wh-btn" id="walk-pov-btn" title="切换第一/第三人称 (快捷键 F)">第三人称</button>
+    <button type="button" class="wh-btn" id="walk-reset-btn" title="回到西岸桥头">回桥头</button>
+    <button type="button" class="wh-btn exit" id="walk-exit-btn" title="退出漫步 (Esc)">退出</button>
+  </div>
+
+  <!-- Editorial Folklore Story Strip (Triggered ONLY when Character Walks onto Beijian Bridge!) -->
+  <section id="story-bar" aria-live="polite" aria-label="北涧桥民间传说">
+    <div class="sb-top">
+      <div class="sb-meta">
+        <span class="sb-seal">传</span>
+        <span class="sb-act" id="story-act">壹 · 桥头逢弈</span>
+        <span class="sb-title" id="story-title">双溪旧便桥，二道士对弈</span>
+      </div>
+      <div class="sb-right">
+        <div class="sb-dots" id="story-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <button type="button" class="sb-next" id="story-next-btn">继续 (E)</button>
+        <button type="button" class="info-close" id="story-close-btn" aria-label="关闭故事条">×</button>
+      </div>
+    </div>
+    <p class="sb-body" id="story-body"></p>
+    <blockquote class="sb-quote" id="story-quote"></blockquote>
+  </section>
+
+  <!-- Sleek Single-Row Bottom-Center Floating Capsule Dock -->
+  <div class="bottom-capsule">
+    <div class="cam-strip" id="cam-strip" aria-label="镜头切换">
+      <button class="cam-btn active" data-cam="hero">全桥</button>
+      <button class="cam-btn" data-cam="arch">编拱</button>
+      <button class="cam-btn" data-cam="corridor">穿廊</button>
+      <button class="cam-btn" data-cam="pavilion">脊龙</button>
+      <button class="cam-btn" data-cam="dingbu">碇步</button>
+      <button class="cam-btn" data-cam="aerial">俯瞰</button>
+      <button class="cam-btn" data-cam="cosmos">星海</button>
+    </div>
+    <span class="cap-divider" aria-hidden="true"></span>
+    <div class="cap-quick">
+      <button class="cap-btn walk-pill" id="walk-mode-btn" title="切换 WASD 角色漫步游览 · 过桥触发知州传说 (快捷键 V)">漫步</button>
+      <button class="cap-btn active" id="music-flow-btn" title="切换自然声景 / 流光粒子 (快捷键 M)">自然声景</button>
+      <button class="cap-btn active" id="kinetic-btn" title="开关万物律动 (K)">律动</button>
+      <button class="cap-btn" id="strum-mode-btn" title="开启后鼠标划过石琴或木拱连续弹奏">抚琴</button>
+      <button class="cap-btn" id="audio-upload-btn" title="导入本地 MP3/WAV 或直接拖入窗口">本地音频</button>
+      <input type="file" id="audio-file-input" accept="audio/*" hidden>
+      <div class="voice-meters" id="voice-meters" title="四声部实时电平">
+        <i class="vm-bass"></i><i class="vm-v1"></i><i class="vm-v2"></i><i class="vm-v3"></i>
+      </div>
+    </div>
+    <span id="cam-caption" hidden>全桥暮色</span>
   </div>
 </div>
 
+<div id="play-hint" aria-live="polite"></div>
+<div id="audio-drop-veil" aria-hidden="true">
+  <div class="drop-box">
+    <div class="drop-seal">乐</div>
+    <div class="drop-title">松开以导入本地音频</div>
+    <div class="drop-sub">支持 MP3 / WAV / OGG / FLAC · 实时驱动全场景粒子流与律动</div>
+  </div>
+</div>
 <button class="icon-btn" id="restore-hud">显示界面 (H)</button>
 
 <!-- Zero-CDN Local Three.js r128 + Custom Shaders & Architectural Engine -->
@@ -149,10 +383,13 @@
 <script src="js/materials.js"></script>
 <script src="js/shaders.js"></script>
 <script src="js/postprocess.js"></script>
+<script src="js/glb-loader.js"></script>
 <script src="js/bridge.js"></script>
 <script src="js/environment.js"></script>
 <script src="js/atmosphere.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/music-particles.js"></script>
+<script src="js/walker.js"></script>
 <script src="../prototype/joint-gallery.js"></script>
 <script src="js/app.js"></script>
 </body>
