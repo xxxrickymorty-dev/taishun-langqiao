@@ -5,3 +5,9 @@ serve-stdout.log
 # 本地工具目录
 .openchamber/
 .workbuddy/
+.skill/
+
+# 本地产物与投稿材料（不公开）
+portal.zip
+submission/
+实物图/
