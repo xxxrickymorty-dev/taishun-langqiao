@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """
-P0 资产与解码器一键优化脚本（编梁 · 北涧桥）
+P0 资产、解码器与大展降温一键优化脚本（编梁 · 北涧桥）
 
 功能：
 1. 下载官方 Draco 与 Meshopt 解码器到 prototype/vendor/，实现 100% 本地离线加载。
 2. 修复 showcase/js/glb-loader.js 中 Emscripten Draco Module `.then` 引起的 Promise 微任务死循环卡死 Bug，
    并优化解码器 CDN 兜底顺序与超时时间（12s -> 5s）。
-3. 优化 showcase/js/app.js 的渲染像素上限（DPR 1.5 -> 1.25），降低高分屏 GPU 负载。
+3. 降温降负优化：
+   - showcase/js/app.js：DPR 上限 1.5 -> 1.25、关闭每帧阴影自动重算（改为每 10 帧刷新）、
+     平面水面倒影降频（每 2 帧 -> 每 4 帧）、切后台（document.hidden）暂停渲染；
+   - showcase/js/audio.js：卷积混响脉冲 2.4s -> 1.2s、调度定时器 25ms -> 50ms；
+   - showcase/js/music-particles.js：主粒子 16000 -> 6000、爆发粒子 2400 -> 900。
 4. 将 index.html / case.html 引用的高体积 PNG（assets/*.png）批量转为 WebP（宽 <= 1920px, quality=84），
    同时为非首屏图片补充 loading="lazy" decoding="async" 并切换引用为 .webp。
 
 用法：
-  python scripts/optimize_p0_assets.py              # 执行全部 P0 优化（保留原 PNG）
+  python scripts/optimize_p0_assets.py              # 执行全部优化（保留原 PNG）
   python scripts/optimize_p0_assets.py --clean-png  # 转换 WebP 后删除已被替换的原 PNG 与未引用过渡图
-  python scripts/optimize_p0_assets.py --skip-webp  # 仅修复 JS 与本地化解码器
+  python scripts/optimize_p0_assets.py --skip-webp  # 仅修复/优化 JS 与本地化解码器
 """
 
 import argparse
@@ -83,10 +87,8 @@ def patch_glb_loader() -> None:
     src = loader_path.read_text(encoding="utf-8")
     updated = src
 
-    # 1. 收紧单个 CDN 超时，避免国内访问 gstatic 白等 12 秒
     updated = updated.replace("}, 12000);", "}, 5000);")
 
-    # 2. 调整 Draco 兜底顺序：本地 -> jsdelivr -> unpkg -> gstatic
     old_urls = (
         "      '../prototype/vendor/draco_decoder.js',\n"
         "      'https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_decoder.js',\n"
@@ -101,7 +103,6 @@ def patch_glb_loader() -> None:
     )
     updated = updated.replace(old_urls, new_urls)
 
-    # 3. 关键修复：清除 Emscripten Draco Module 上的 `.then`，彻底杜绝 Promise 微任务死循环卡死主线程
     old_promise = """      return new Promise(function (resolve, reject) {
         try {
           var ret = global.DracoDecoderModule({
@@ -152,19 +153,71 @@ def patch_glb_loader() -> None:
 
 
 def patch_showcase_perf() -> None:
+    # 1. showcase/js/app.js: DPR 1.25 + 静态阴影节流 + 倒影 4 帧一刷 + 切后台暂停渲染
     app_path = ROOT / "showcase" / "js" / "app.js"
-    if not app_path.exists():
-        return
-    src = app_path.read_text(encoding="utf-8")
-    updated = src.replace(
-        "Math.min(window.devicePixelRatio || 1, 1.5)",
-        "Math.min(window.devicePixelRatio || 1, 1.25)",
-    )
-    if updated != src:
-        app_path.write_text(updated, encoding="utf-8")
-        print("[OK]  已优化 showcase/js/app.js（DPR 上限 1.5 -> 1.25）")
-    else:
-        print("[SKIP] showcase/js/app.js 已是最新配置")
+    if app_path.exists():
+        src = app_path.read_text(encoding="utf-8")
+        updated = src
+        updated = updated.replace(
+            "Math.min(window.devicePixelRatio || 1, 1.5)",
+            "Math.min(window.devicePixelRatio || 1, 1.25)",
+        )
+        if "renderer.shadowMap.autoUpdate = false;" not in updated:
+            updated = updated.replace(
+                "  renderer.shadowMap.enabled = true;\n  renderer.shadowMap.type = THREE.PCFShadowMap;",
+                "  renderer.shadowMap.enabled = true;\n  renderer.shadowMap.type = THREE.PCFShadowMap;\n  renderer.shadowMap.autoUpdate = false;\n  renderer.shadowMap.needsUpdate = true;",
+                1,
+            )
+        updated = updated.replace(
+            "if ((reflFrameIdx++ % 2) !== 0) return;",
+            "if ((reflFrameIdx++ % 4) !== 0) return;",
+            1,
+        )
+        if "if (document.hidden) return;" not in updated:
+            updated = updated.replace(
+                "  function animate() {\n    requestAnimationFrame(animate);",
+                "  var _shadowFrame = 0;\n  function animate() {\n    requestAnimationFrame(animate);\n    if (document.hidden) return;\n    if ((_shadowFrame++ % 10) === 0) renderer.shadowMap.needsUpdate = true;",
+                1,
+            )
+        if updated != src:
+            app_path.write_text(updated, encoding="utf-8")
+            print("[OK]  已优化 showcase/js/app.js（阴影按需刷新 + 倒影降频 + 切后台暂停 + DPR 1.25）")
+        else:
+            print("[SKIP] showcase/js/app.js 已是最新配置")
+
+    # 2. showcase/js/audio.js: 卷积混响 2.4s -> 1.2s + 调度周期 25ms -> 50ms
+    audio_path = ROOT / "showcase" / "js" / "audio.js"
+    if audio_path.exists():
+        src = audio_path.read_text(encoding="utf-8")
+        updated = src
+        updated = updated.replace(
+            "reverb.buffer = this._makeImpulse(2.4, 2.5);",
+            "reverb.buffer = this._makeImpulse(1.2, 2.6);",
+            1,
+        )
+        updated = updated.replace(
+            "this._timer = setInterval(function () { self._schedulerTick(); }, 25);",
+            "this._timer = setInterval(function () { self._schedulerTick(); }, 50);",
+            1,
+        )
+        if updated != src:
+            audio_path.write_text(updated, encoding="utf-8")
+            print("[OK]  已优化 showcase/js/audio.js（混响 1.2s + 调度间隔 50ms，降低音频 CPU 占用）")
+        else:
+            print("[SKIP] showcase/js/audio.js 已是最新配置")
+
+    # 3. showcase/js/music-particles.js: 降低粒子总数量，减轻半透明叠画 GPU 负载
+    mp_path = ROOT / "showcase" / "js" / "music-particles.js"
+    if mp_path.exists():
+        src = mp_path.read_text(encoding="utf-8")
+        updated = src
+        updated = updated.replace("var MAIN_COUNT = 16000;", "var MAIN_COUNT = 6000;", 1)
+        updated = updated.replace("var BURST_COUNT = 2400;", "var BURST_COUNT = 900;", 1)
+        if updated != src:
+            mp_path.write_text(updated, encoding="utf-8")
+            print("[OK]  已优化 showcase/js/music-particles.js（主粒子 6000 + 爆发粒子 900）")
+        else:
+            print("[SKIP] showcase/js/music-particles.js 已是最新配置")
 
 
 def convert_pngs_to_webp(max_width: int = 1920, quality: int = 84) -> list[str]:
@@ -260,7 +313,7 @@ def audit_and_clean(converted_pngs: list[str], clean_png: bool) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="编梁 · 北涧桥 P0 资产与解码器一键优化")
+    parser = argparse.ArgumentParser(description="编梁 · 北涧桥 P0 资产与降温一键优化")
     parser.add_argument("--skip-webp", action="store_true", help="跳过 PNG -> WebP 转换")
     parser.add_argument("--clean-png", action="store_true", help="转换后删除已被替换的原 PNG 与 NEW-*.png")
     args = parser.parse_args()
@@ -271,7 +324,7 @@ def main() -> None:
     converted = [] if args.skip_webp else convert_pngs_to_webp()
     patch_html_images(converted)
     audit_and_clean(converted, args.clean_png)
-    print("\n[DONE] P0 优化与死循环修复完成。请运行 `python serve.py 8766` 并按 Ctrl+Shift+R 强制刷新验证。")
+    print("\n[DONE] 全部优化完成。请运行 `python serve.py 8766` 并按 Ctrl+Shift+R 强制刷新验证。")
 
 
 if __name__ == "__main__":
