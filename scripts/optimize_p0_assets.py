@@ -3,16 +3,17 @@
 P0 资产与解码器一键优化脚本（编梁 · 北涧桥）
 
 功能：
-1. 下载官方 Draco (1.5.7) 与 Meshopt (0.20.0) 解码器到 prototype/vendor/，实现 100% 本地离线加载。
-2. 优化 showcase/js/glb-loader.js 的解码器兜底顺序（国内可用 CDN 优先于 gstatic）与超时时间（12s -> 5s）。
-3. 将 index.html / case.html 引用的高体积 PNG（assets/*.png）批量转为 WebP（宽 <= 1920px, quality=84），
+1. 下载官方 Draco 与 Meshopt 解码器到 prototype/vendor/，实现 100% 本地离线加载。
+2. 修复 showcase/js/glb-loader.js 中 Emscripten Draco Module `.then` 引起的 Promise 微任务死循环卡死 Bug，
+   并优化解码器 CDN 兜底顺序与超时时间（12s -> 5s）。
+3. 优化 showcase/js/app.js 的渲染像素上限（DPR 1.5 -> 1.25），降低高分屏 GPU 负载。
+4. 将 index.html / case.html 引用的高体积 PNG（assets/*.png）批量转为 WebP（宽 <= 1920px, quality=84），
    同时为非首屏图片补充 loading="lazy" decoding="async" 并切换引用为 .webp。
-4. 扫描并报告仓库中未被引用的超大冗余资产（可加 --clean-png 删除已替换原 PNG 与 assets/NEW-*.png）。
 
 用法：
   python scripts/optimize_p0_assets.py              # 执行全部 P0 优化（保留原 PNG）
   python scripts/optimize_p0_assets.py --clean-png  # 转换 WebP 后删除已被替换的原 PNG 与未引用过渡图
-  python scripts/optimize_p0_assets.py --skip-webp  # 仅本地化解码器并优化 HTML/JS
+  python scripts/optimize_p0_assets.py --skip-webp  # 仅修复 JS 与本地化解码器
 """
 
 import argparse
@@ -82,10 +83,10 @@ def patch_glb_loader() -> None:
     src = loader_path.read_text(encoding="utf-8")
     updated = src
 
-    # 收紧单个 CDN 超时，避免国内访问 gstatic 白等 12 秒
+    # 1. 收紧单个 CDN 超时，避免国内访问 gstatic 白等 12 秒
     updated = updated.replace("}, 12000);", "}, 5000);")
 
-    # 调整 Draco 兜底顺序：本地 -> jsdelivr -> unpkg -> gstatic
+    # 2. 调整 Draco 兜底顺序：本地 -> jsdelivr -> unpkg -> gstatic
     old_urls = (
         "      '../prototype/vendor/draco_decoder.js',\n"
         "      'https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_decoder.js',\n"
@@ -100,11 +101,70 @@ def patch_glb_loader() -> None:
     )
     updated = updated.replace(old_urls, new_urls)
 
+    # 3. 关键修复：清除 Emscripten Draco Module 上的 `.then`，彻底杜绝 Promise 微任务死循环卡死主线程
+    old_promise = """      return new Promise(function (resolve, reject) {
+        try {
+          var ret = global.DracoDecoderModule({
+            onModuleLoaded: function (mod) { resolve(mod); }
+          });
+          if (ret && typeof ret.then === 'function') {
+            ret.then(resolve, reject);
+          } else if (ret && ret.Decoder) {
+            resolve(ret);
+          }
+        } catch (e) {
+          reject(e);
+        }
+      });"""
+
+    new_promise = """      return new Promise(function (resolve, reject) {
+        var settled = false;
+        function finish(mod) {
+          if (settled) return;
+          settled = true;
+          // Fix: Emscripten Draco Module keeps `.then` on itself, causing an infinite microtask freeze if passed directly to Promise resolve()!
+          if (mod && typeof mod.then === 'function') {
+            try { delete mod.then; } catch (e) { mod.then = undefined; }
+          }
+          resolve(mod);
+        }
+        try {
+          var ret = global.DracoDecoderModule({
+            onModuleLoaded: finish
+          });
+          if (ret && typeof ret.then === 'function') {
+            ret.then(finish, reject);
+          } else if (ret && ret.Decoder) {
+            finish(ret);
+          }
+        } catch (e) {
+          reject(e);
+        }
+      });"""
+
+    updated = updated.replace(old_promise, new_promise)
+
     if updated != src:
         loader_path.write_text(updated, encoding="utf-8")
-        print("[OK]  已优化 showcase/js/glb-loader.js（CDN 顺序与超时收敛至 5s）")
+        print("[OK]  已修复 showcase/js/glb-loader.js（消除 Draco Promise 死循环卡死 + 优化 CDN 兜底）")
     else:
         print("[SKIP] showcase/js/glb-loader.js 已是最新配置")
+
+
+def patch_showcase_perf() -> None:
+    app_path = ROOT / "showcase" / "js" / "app.js"
+    if not app_path.exists():
+        return
+    src = app_path.read_text(encoding="utf-8")
+    updated = src.replace(
+        "Math.min(window.devicePixelRatio || 1, 1.5)",
+        "Math.min(window.devicePixelRatio || 1, 1.25)",
+    )
+    if updated != src:
+        app_path.write_text(updated, encoding="utf-8")
+        print("[OK]  已优化 showcase/js/app.js（DPR 上限 1.5 -> 1.25）")
+    else:
+        print("[SKIP] showcase/js/app.js 已是最新配置")
 
 
 def convert_pngs_to_webp(max_width: int = 1920, quality: int = 84) -> list[str]:
@@ -154,7 +214,6 @@ def patch_html_images(converted_pngs: list[str]) -> None:
         src = html_path.read_text(encoding="utf-8")
         updated = src
 
-        # 1. 为非首屏的 assets/ <img> 补充 loading="lazy" decoding="async"
         def add_lazy(match: re.Match) -> str:
             tag = match.group(0)
             if "fetchpriority=" in tag:
@@ -167,7 +226,6 @@ def patch_html_images(converted_pngs: list[str]) -> None:
 
         updated = re.sub(r'<img\b[^>]*src="assets/[^"]+"[^>]*>', add_lazy, updated)
 
-        # 2. 若已成功生成对应 WebP，替换图片引用
         for png_name in converted_set:
             webp_name = Path(png_name).with_suffix(".webp").name
             updated = updated.replace(f"assets/{png_name}", f"assets/{webp_name}")
@@ -190,7 +248,6 @@ def audit_and_clean(converted_pngs: list[str], clean_png: bool) -> None:
             extra.unlink()
             print(f"[DEL] 已清理历史过渡图: assets/{extra.name}")
 
-    # 提示 shared/tex/ 中可能未引用的超大 PNG 原图
     tex_dir = ROOT / "shared" / "tex"
     if tex_dir.exists():
         big_pngs = [p for p in tex_dir.glob("*.png") if p.stat().st_size > 2 * 1024 * 1024]
@@ -210,10 +267,11 @@ def main() -> None:
 
     download_decoders()
     patch_glb_loader()
+    patch_showcase_perf()
     converted = [] if args.skip_webp else convert_pngs_to_webp()
     patch_html_images(converted)
     audit_and_clean(converted, args.clean_png)
-    print("\n[DONE] P0 优化流程执行完成。请运行 `python serve.py 8766` 并强制刷新验证页面。")
+    print("\n[DONE] P0 优化与死循环修复完成。请运行 `python serve.py 8766` 并按 Ctrl+Shift+R 强制刷新验证。")
 
 
 if __name__ == "__main__":
