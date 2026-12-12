@@ -97,14 +97,24 @@
       return typeof global.DracoDecoderModule === 'function';
     }).then(function () {
       return new Promise(function (resolve, reject) {
+        var settled = false;
+        function finish(mod) {
+          if (settled) return;
+          settled = true;
+          // Fix: Emscripten Draco Module keeps `.then` on itself, causing an infinite microtask freeze if passed directly to Promise resolve()!
+          if (mod && typeof mod.then === 'function') {
+            try { delete mod.then; } catch (e) { mod.then = undefined; }
+          }
+          resolve(mod);
+        }
         try {
           var ret = global.DracoDecoderModule({
-            onModuleLoaded: function (mod) { resolve(mod); }
+            onModuleLoaded: finish
           });
           if (ret && typeof ret.then === 'function') {
-            ret.then(resolve, reject);
+            ret.then(finish, reject);
           } else if (ret && ret.Decoder) {
-            resolve(ret);
+            finish(ret);
           }
         } catch (e) {
           reject(e);
