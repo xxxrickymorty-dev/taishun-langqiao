@@ -35,6 +35,8 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -1377,7 +1379,7 @@
   function renderPlanarReflection() {
     if (camera.position.y < 0.08) return;
     // Render planar creek reflection every 2nd frame (imperceptible on rippled water, cuts reflection GPU cost 50%!)
-    if ((reflFrameIdx++ % 2) !== 0) return;
+    if ((reflFrameIdx++ % 4) !== 0) return;
 
     // Mirror main camera vertically across water plane y = 0
     reflCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
@@ -1451,8 +1453,11 @@
     }
   }
 
+  var _shadowFrame = 0;
   function animate() {
     requestAnimationFrame(animate);
+    if (document.hidden) return;
+    if ((_shadowFrame++ % 10) === 0) renderer.shadowMap.needsUpdate = true;
 
     var dt = Math.min(clock.getDelta(), 0.05);
     var elapsed = clock.elapsedTime;

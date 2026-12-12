@@ -335,7 +335,7 @@
      * LAYER 2: Lazily-Allocated 48,000 Velocity-Stretched Multicolor Streaks
      * (ZERO RAM/VRAM allocated in default Natural Soundscape mode until user enables Particles!)
      * ============================================================================ */
-    var MAIN_COUNT = 16000;
+    var MAIN_COUNT = 6000;
     var mainGeo = new THREE.BufferGeometry();
     var mainParticlesBuilt = false;
     function ensureMainParticlesBuilt() {
@@ -757,7 +757,7 @@
     /* ============================================================================
      * LAYER 4: 6,000 Multicolor Comet-Trail Water-Harp Arcs
      * ============================================================================ */
-    var BURST_COUNT = 2400;
+    var BURST_COUNT = 900;
     var bPos   = new Float32Array(BURST_COUNT * 3);
     var bStart = new Float32Array(BURST_COUNT * 3);
     var bCtrl  = new Float32Array(BURST_COUNT * 3);
