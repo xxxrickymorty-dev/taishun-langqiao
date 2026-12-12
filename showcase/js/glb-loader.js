@@ -68,7 +68,7 @@
         var timer = setTimeout(function () {
           s.onload = s.onerror = null;
           tryNext();
-        }, 12000);
+        }, 5000);
         s.onload = function () {
           clearTimeout(timer);
           if (checkFn()) resolve();
@@ -89,9 +89,9 @@
     if (_dracoModulePromise) return _dracoModulePromise;
     var urls = [
       '../prototype/vendor/draco_decoder.js',
-      'https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_decoder.js',
       'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/draco_decoder.js',
-      'https://unpkg.com/three@0.128.0/examples/js/libs/draco/gltf/draco_decoder.js'
+      'https://unpkg.com/three@0.128.0/examples/js/libs/draco/gltf/draco_decoder.js',
+      'https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_decoder.js'
     ];
     _dracoModulePromise = loadScriptFallback(urls, function () {
       return typeof global.DracoDecoderModule === 'function';
