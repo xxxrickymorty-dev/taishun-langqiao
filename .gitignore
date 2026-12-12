@@ -2,6 +2,10 @@
 serve.log
 serve-stdout.log
 
+# Blender 自动备份文件
+*.blend1
+*.blend2
+
 # 本地工具目录
 .openchamber/
 .workbuddy/
