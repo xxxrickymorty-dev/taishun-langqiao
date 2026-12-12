@@ -545,6 +545,7 @@
   function applySeasonUI(s, silent) {
     if (!atmo.setSeason) return;
     atmo.setSeason(s);
+    markShadowDirty();
     for (var i = 0; i < seasonBtns.length; i++) {
       seasonBtns[i].classList.toggle('active', seasonBtns[i].getAttribute('data-season') === s);
     }
@@ -564,6 +565,7 @@
   function applyMoodUI(m) {
     var prevMood = atmo.getMood();
     atmo.setMood(m);
+    markShadowDirty();
     var isCos = m === 'cosmos';
     if (seasonBarEl) seasonBarEl.classList.toggle('cosmos-hidden', isCos);
     controls.maxPolarAngle = isCos ? Math.PI * 0.86 : Math.PI * 0.488;
@@ -1375,11 +1377,12 @@
   var _driftOffset = new THREE.Vector3();
   var _yAxis = new THREE.Vector3(0, 1, 0);
 
-  var reflFrameIdx = 0;
+  var _lastReflMs = 0;
   function renderPlanarReflection() {
-    if (camera.position.y < 0.08) return;
-    // Render planar creek reflection every 2nd frame (imperceptible on rippled water, cuts reflection GPU cost 50%!)
-    if ((reflFrameIdx++ % 4) !== 0) return;
+    if (camera.position.y < 0.08 || (atmo && atmo.getMood && atmo.getMood() === 'cosmos')) return;
+    var _rNow = performance.now();
+    if (_rNow - _lastReflMs < 120) return;
+    _lastReflMs = _rNow;
 
     // Mirror main camera vertically across water plane y = 0
     reflCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
@@ -1453,11 +1456,18 @@
     }
   }
 
-  var _shadowFrame = 0;
+  var _lastRenderMs = 0;
+  var _shadowDirtyFrames = 3;
+  function markShadowDirty() { _shadowDirtyFrames = 2; }
+  setTimeout(markShadowDirty, 1600);
+  setTimeout(markShadowDirty, 3500);
   function animate() {
     requestAnimationFrame(animate);
     if (document.hidden) return;
-    if ((_shadowFrame++ % 10) === 0) renderer.shadowMap.needsUpdate = true;
+    var _nowMs = performance.now();
+    if (_nowMs - _lastRenderMs < 15.8) return;
+    _lastRenderMs = _nowMs;
+    if (_shadowDirtyFrames > 0) { renderer.shadowMap.needsUpdate = true; _shadowDirtyFrames--; }
 
     var dt = Math.min(clock.getDelta(), 0.05);
     var elapsed = clock.elapsedTime;

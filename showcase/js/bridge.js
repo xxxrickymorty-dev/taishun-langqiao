@@ -2068,18 +2068,17 @@
       for (var li = 0; li < lanterns.length; li++) {
         var lan = lanterns[li];
         var ph = lan.userData.phase;
-        var lWave = kb > 0.002 ? Math.exp(-Math.pow((lan.position.x - activeNodeX) * 0.14, 2)) * (0.40 + mBass) : 0;
-        var swayBoost = 1.0 + (mMid * 1.45 + lWave * 1.65) * kb;
-        lan.rotation.z = Math.sin(time * (1.35 + mMid * 0.9) + ph) * 0.052 * swayBoost;
-        lan.rotation.x = Math.cos(time * 1.05 + ph * 1.3) * 0.032 * swayBoost;
+        // Fixed gentle breeze frequency (never multiply `time` by fluctuating audio energy!)
+        lan.rotation.z = Math.sin(time * 1.15 + ph) * 0.032;
+        lan.rotation.x = Math.cos(time * 0.95 + ph * 1.3) * 0.020;
       }
 
       // Gentle musical mountain breeze billowing through the corridor crimson silk festoons
       for (var si = 0; si < silkSwags.length; si++) {
         var sw = silkSwags[si];
         var sph = sw.userData.phase;
-        sw.position.y = Math.sin(time * (1.4 + mMid * 1.1) + sph) * (0.018 + mMid * 0.045 * kb);
-        sw.rotation.x = Math.sin(time * (1.65 + mHigh * 0.9) + sph) * (0.02 + mMid * 0.06 * kb);
+        sw.position.y = Math.sin(time * 1.25 + sph) * 0.016;
+        sw.rotation.x = Math.sin(time * 1.45 + sph) * 0.018;
       }
 
       // Traveling Warm Lantern Light Wave sweeping cleanly across the 51.87m corridor & arch underside!

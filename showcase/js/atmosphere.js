@@ -1466,6 +1466,7 @@
       bridge.state.lanternPower = season === 'winter' ? Math.max(baseLp + 0.42, 0.85) : baseLp;
     }
     if (env.ensureSeasonalTextures) env.ensureSeasonalTextures('autumn');
+    setTimeout(function () { try { getEnvMap('cosmos'); ensurePanoLoaded('cosmos'); } catch (e) {} }, 1800);
 
     function getEnvMap(name) {
       if (!envMaps[name]) {
