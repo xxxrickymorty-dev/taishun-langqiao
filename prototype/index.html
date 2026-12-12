@@ -214,10 +214,9 @@
 <script src="../shared/tex-loader.js"></script>
 <script src="../shared/flora.js"></script>
 <script src="../shared/matte.js"></script>
-<script src="../shared/model-loader.js"></script>
+<script src="bridge-config.js"></script>
 <script src="environment.js"></script>
 <script src="joints.js"></script>
-<script src="stairs.js"></script>
 <script src="bridgehead.js"></script>
 <script src="interior.js"></script>
 <script src="precision-roof.js"></script>
@@ -234,14 +233,15 @@
   const AUDIO = window.BridgeAudio || null;
 
   /* ---------------------------------------------------------- 基本尺寸 */
-  const X = 14.5;              // 半跨 29 / 2
-  const HALF_LEN = 25.935;     // 51.87 / 2
-  const BAY = 2.5935;          // 20 间
-  const FRAME_HALF = 23.70;    // 20 间净长 47.40 / 2
-  const FRAME_BAY = 2.37;      // 21 榀
-  const Y0 = 1.10;             // 起拱点（实测 1.10）
-  const DECK_Y = 6.32;         // 桥面顶（中央最高点）
-  const CAMBER = 1.10;         // 桥面起拱：中央比端部高 1.10 m，廊屋跟着一起弯
+  const CFG = (window.BridgeConfig && window.BridgeConfig.DIMS) || {};
+  const X = CFG.X || 14.5;                  // 半跨 29 / 2
+  const HALF_LEN = CFG.HALF_LEN || 25.935;  // 51.87 / 2
+  const BAY = CFG.BAY || 2.5935;            // 20 间
+  const FRAME_HALF = CFG.FRAME_HALF || 23.70; // 20 间净长 47.40 / 2
+  const FRAME_BAY = CFG.FRAME_BAY || 2.37;  // 21 榀
+  const Y0 = CFG.Y0 || 1.10;                // 起拱点（实测 1.10）
+  const DECK_Y = CFG.DECK_Y || 6.32;        // 桥面顶（中央最高点）
+  const CAMBER = CFG.CAMBER || 1.10;        // 桥面起拱：中央比端部高 1.10 m，廊屋跟着一起弯
   function deckY(x){           // 拱背纵坡：抛物线，两端平到平台
     const a = Math.min(Math.abs(x), FRAME_HALF) / FRAME_HALF;
     return DECK_Y - CAMBER * a * a;
@@ -1562,6 +1562,9 @@
         galleryDetailParts.bridgehead = [];
         BridgeHead.corners.forEach(function(c){
           const bh = window.BridgeHead.build(T, {corner: c.corner, baseDepth: c.baseDepth, hidden: !instant});
+          if(window.BridgeConfig && window.BridgeConfig.batchGroup){
+            (bh.parts || []).forEach(function(p){ window.BridgeConfig.batchGroup(T, p); });
+          }
           bh.group.position.set(c.x, BridgeHead.floorY, c.z);
           if(c.flipZ) bh.group.scale.z = -1;
           galleryGroups.bridgehead.add(bh.group);
@@ -1573,6 +1576,9 @@
       try{
         const it = window.BridgeInterior.build(T, {});
         bendToCamber(it.group);            // 神龛、坐凳、匾额跟着拱背弯
+        if(window.BridgeConfig && window.BridgeConfig.batchGroup){
+          (it.parts || []).forEach(function(p){ window.BridgeConfig.batchGroup(T, p); });
+        }
         galleryGroups.interior.add(it.group);
         galleryDetailParts.interior = it.parts || [];
         it.group.traverse(function(o){ if(o.isMesh) o.visible = !!instant; });
@@ -1784,6 +1790,18 @@
     add('pav', gableTri(-3.15, 12.0, 11.52, 1.92, galleryMats.roof));
     add('pav', gblock(0, 12.0, 0, 6.4, .14, .2, galleryMats.roof));                      // 上脊
     add('pav', gblock(0, 12.13, 0, 1.1, .30, .30, MAT_HEAD));                            // 脊饰
+
+    // 静态几何合批：将 ~1,200 个廊屋/屋面零散构件压降至少量 draw call（详细模式按 4 段沿跨合批保留逐波显形）
+    if(window.BridgeConfig && window.BridgeConfig.batchGroup){
+      const batchCats = ['stairs', 'deck', 'support', 'columns', 'beams', 'rails', 'purlins', 'rafters', 'roof', 'pav'];
+      const waveBucket = detailed ? function(m, mat){
+        const ex = mat.elements[12] || 0;
+        return Math.max(0, Math.min(3, Math.floor((ex + 26) / 13)));
+      } : null;
+      batchCats.forEach(function(cat){
+        if(galleryGroups[cat]) window.BridgeConfig.batchGroup(T, galleryGroups[cat], waveBucket ? { bucketFn: waveBucket } : undefined);
+      });
+    }
 
     bridge.add(gallery);
   }

@@ -21,7 +21,7 @@ ZIP_PATH = Path(__file__).resolve().parent / "beijian-bridge-minitool.zip"
 
 COPY_FILES = [
     "index.html", "copy.js", "audio.js", "environment.js", "joints.js",
-    "stairs.js", "bridgehead.js", "interior.js", "precision-roof.js",
+    "bridge-config.js", "bridgehead.js", "interior.js", "precision-roof.js",
     "precision-materials.js", "copy-detail.js", "joint-gallery.js",
     "vendor/three.min.js", "vendor/OrbitControls.js",
 ]

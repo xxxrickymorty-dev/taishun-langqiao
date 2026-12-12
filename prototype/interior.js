@@ -308,8 +308,8 @@
     return g;
   }
 
-  /* ===================== 匾额（无文字，深板 + 边框 + 两销钉） ===================== */
-  function buildPlaque(THREE, mats, cfg) {
+  /* ===================== 匾额（深板 + 边框 + 两销钉 + 可选贴图 plaque_0~2.png） ===================== */
+  function buildPlaque(THREE, mats, cfg, idx, opts) {
     var g = new THREE.Group();
     var x = cfg.x, w = cfg.w, h = cfg.h, top = cfg.top;
     var thBack = 0.06, thFace = 0.08;
@@ -321,6 +321,29 @@
       var z = o * w * 0.30;
       g.add(box(THREE, x - 0.05, x + 0.05, top - 0.02, top + 0.04, z - 0.02, z + 0.02, mats.woodDark));
     });
+
+    var texBase = (opts && opts.plaqueTexBase !== undefined) ? opts.plaqueTexBase : '../shared/tex/';
+    if (texBase && typeof window !== 'undefined' && window.TexLoader && typeof idx === 'number') {
+      var faceMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff, roughness: 0.72, metalness: 0.08, transparent: true, opacity: 0
+      });
+      var yc = top - h / 2 - 0.03;
+      var pw = w * 0.94, ph = h * 0.86;
+      [-1, 1].forEach(function (side) {
+        var plane = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), faceMat);
+        plane.position.set(x + side * (thFace / 2 + 0.004), yc, 0);
+        plane.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        plane.userData.noMerge = true;
+        g.add(plane);
+      });
+      window.TexLoader.load(THREE, texBase + 'plaque_' + idx + '.png', { size: 512, key: false }).then(function (tex) {
+        if (!tex) return;
+        faceMat.map = tex;
+        faceMat.opacity = 1;
+        faceMat.transparent = false;
+        faceMat.needsUpdate = true;
+      }).catch(function () {});
+    }
 
     return g;
   }
@@ -395,7 +418,7 @@
 
     if (opts.plaques !== false) {
       for (var i = 0; i < PLAQUES.length; i++) {
-        addPart(PLAQUES[i].name, buildPlaque(THREE, mats, PLAQUES[i]));
+        addPart(PLAQUES[i].name, buildPlaque(THREE, mats, PLAQUES[i], i, opts));
       }
     }
 

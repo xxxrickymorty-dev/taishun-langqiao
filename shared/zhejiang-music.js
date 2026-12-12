@@ -365,7 +365,7 @@
     this.ambBus = ambBus;
 
     var reverb = ctx.createConvolver();
-    reverb.buffer = this._makeImpulse(2.4, 2.5);
+    reverb.buffer = this._makeImpulse(1.2, 2.6);
     var wet = ctx.createGain();
     wet.gain.value = 0.36;
     reverb.connect(wet);
@@ -828,7 +828,7 @@
   ZhejiangAudioEngine.prototype._ensureTimer = function () {
     if (this._timer) return;
     var self = this;
-    this._timer = setInterval(function () { self._schedulerTick(); }, 25);
+    this._timer = setInterval(function () { self._schedulerTick(); }, 50);
   };
 
   ZhejiangAudioEngine.prototype.setMode = function (newMode) {
