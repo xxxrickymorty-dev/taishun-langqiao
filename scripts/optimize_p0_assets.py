@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-P0 资产、解码器与大展视觉/降温一键优化脚本（编梁 · 北涧桥）
+P0/P1/P2 资产、解码器、温控与架构一键优化脚本（编梁 · 北涧桥）
 
 功能：
 1. 下载官方 Draco 与 Meshopt 解码器到 prototype/vendor/，实现 100% 本地离线加载。
@@ -12,9 +12,14 @@ P0 资产、解码器与大展视觉/降温一键优化脚本（编梁 · 北涧
      水面倒影按时间节流（每 120ms 刷新且星海模式跳过）、切后台（document.hidden）暂停渲染；
    - showcase/js/bridge.js：修复灯笼与红绸因 `time * mMid` 相位跳变导致的鬼畜抖动，恢复舒缓微风轻摆；
    - showcase/js/atmosphere.js：空闲预热星海（cosmos）环境贴图与全景图，消除切入星海时的卡顿；
-   - showcase/js/audio.js：卷积混响脉冲 2.4s -> 1.2s、调度定时器 25ms -> 50ms；
+   - shared/zhejiang-music.js：卷积混响脉冲 2.4s -> 1.2s、调度定时器 25ms -> 50ms；
    - showcase/js/music-particles.js：主粒子 16000 -> 6000、爆发粒子 2400 -> 900。
-4. 将 index.html / case.html 引用的高体积 PNG（assets/*.png）批量转为 WebP（宽 <= 1920px, quality=84），
+4. P1/P2 架构与工坊优化：
+   - prototype/index.html：接入 prototype/bridge-config.js、静态几何合批（draw calls ~1750 -> <=200）、移除废弃 stairs.js/model-loader.js 引用；
+   - prototype/interior.js：三块匾额接入 shared/tex/plaque_0~2.png（离线 minitool 环境无 TexLoader 自动零请求回退）；
+   - minitool/build_minitool.py：COPY_FILES 替换 stairs.js 为 bridge-config.js；
+   - showcase/index.html：统一复用 ../shared/zhejiang-music.js 并删除重复的 showcase/js/audio.js。
+5. 将 index.html / case.html 引用的高体积 PNG（assets/*.png）批量转为 WebP（宽 <= 1920px, quality=84），
    同时为非首屏图片补充 loading="lazy" decoding="async" 并切换引用为 .webp。
 
 用法：
@@ -252,8 +257,8 @@ def patch_showcase_perf() -> None:
         else:
             print("[SKIP] showcase/js/atmosphere.js 已是最新配置")
 
-    # 4. showcase/js/audio.js: 卷积混响 2.4s -> 1.2s + 调度周期 25ms -> 50ms
-    audio_path = ROOT / "showcase" / "js" / "audio.js"
+    # 4. shared/zhejiang-music.js: 卷积混响 2.4s -> 1.2s + 调度周期 25ms -> 50ms
+    audio_path = ROOT / "shared" / "zhejiang-music.js"
     if audio_path.exists():
         src = audio_path.read_text(encoding="utf-8")
         updated = src
@@ -269,9 +274,9 @@ def patch_showcase_perf() -> None:
         )
         if updated != src:
             audio_path.write_text(updated, encoding="utf-8")
-            print("[OK]  已优化 showcase/js/audio.js（混响 1.2s + 调度间隔 50ms，降低音频 CPU 占用）")
+            print("[OK]  已优化 shared/zhejiang-music.js（混响 1.2s + 调度间隔 50ms，降低音频 CPU 占用）")
         else:
-            print("[SKIP] showcase/js/audio.js 已是最新配置")
+            print("[SKIP] shared/zhejiang-music.js 已是最新配置")
 
     # 5. showcase/js/music-particles.js: 降低粒子总数量，减轻半透明叠画 GPU 负载
     mp_path = ROOT / "showcase" / "js" / "music-particles.js"
@@ -357,6 +362,206 @@ def patch_html_images(converted_pngs: list[str]) -> None:
             print(f"[SKIP] {html_name} 无需变更")
 
 
+def patch_p1_p2_architecture() -> None:
+    """应用 P1/P2 架构与性能补丁：工坊合批与解耦、匾额实拍贴图、minitool 同步、音频统一。"""
+    # 1. prototype/index.html: 接入 bridge-config.js、移除 stairs.js/model-loader.js、启用静态几何合批
+    proto_html = ROOT / "prototype" / "index.html"
+    if proto_html.exists():
+        src = proto_html.read_text(encoding="utf-8")
+        upd = src
+
+        old_scripts = (
+            '<script src="../shared/model-loader.js"></script>\n'
+            '<script src="environment.js"></script>\n'
+            '<script src="joints.js"></script>\n'
+            '<script src="stairs.js"></script>'
+        )
+        new_scripts = (
+            '<script src="bridge-config.js"></script>\n'
+            '<script src="environment.js"></script>\n'
+            '<script src="joints.js"></script>'
+        )
+        if old_scripts in upd:
+            upd = upd.replace(old_scripts, new_scripts, 1)
+
+        old_dims = (
+            '  const X = 14.5;              // 半跨 29 / 2\n'
+            '  const HALF_LEN = 25.935;     // 51.87 / 2\n'
+            '  const BAY = 2.5935;          // 20 间\n'
+            '  const FRAME_HALF = 23.70;    // 20 间净长 47.40 / 2\n'
+            '  const FRAME_BAY = 2.37;      // 21 榀\n'
+            '  const Y0 = 1.10;             // 起拱点（实测 1.10）\n'
+            '  const DECK_Y = 6.32;         // 桥面顶（中央最高点）\n'
+            '  const CAMBER = 1.10;         // 桥面起拱：中央比端部高 1.10 m，廊屋跟着一起弯'
+        )
+        new_dims = (
+            '  const CFG = (window.BridgeConfig && window.BridgeConfig.DIMS) || {};\n'
+            '  const X = CFG.X || 14.5;                  // 半跨 29 / 2\n'
+            '  const HALF_LEN = CFG.HALF_LEN || 25.935;  // 51.87 / 2\n'
+            '  const BAY = CFG.BAY || 2.5935;            // 20 间\n'
+            '  const FRAME_HALF = CFG.FRAME_HALF || 23.70; // 20 间净长 47.40 / 2\n'
+            '  const FRAME_BAY = CFG.FRAME_BAY || 2.37;  // 21 榀\n'
+            '  const Y0 = CFG.Y0 || 1.10;                // 起拱点（实测 1.10）\n'
+            '  const DECK_Y = CFG.DECK_Y || 6.32;        // 桥面顶（中央最高点）\n'
+            '  const CAMBER = CFG.CAMBER || 1.10;        // 桥面起拱：中央比端部高 1.10 m，廊屋跟着一起弯'
+        )
+        if old_dims in upd:
+            upd = upd.replace(old_dims, new_dims, 1)
+
+        old_bh = (
+            '          const bh = window.BridgeHead.build(T, {corner: c.corner, baseDepth: c.baseDepth, hidden: !instant});\n'
+            '          bh.group.position.set(c.x, BridgeHead.floorY, c.z);'
+        )
+        new_bh = (
+            '          const bh = window.BridgeHead.build(T, {corner: c.corner, baseDepth: c.baseDepth, hidden: !instant});\n'
+            '          if(window.BridgeConfig && window.BridgeConfig.batchGroup){\n'
+            '            (bh.parts || []).forEach(function(p){ window.BridgeConfig.batchGroup(T, p); });\n'
+            '          }\n'
+            '          bh.group.position.set(c.x, BridgeHead.floorY, c.z);'
+        )
+        if old_bh in upd and 'BridgeConfig.batchGroup(T, p)' not in upd:
+            upd = upd.replace(old_bh, new_bh, 1)
+
+        old_it = (
+            '        const it = window.BridgeInterior.build(T, {});\n'
+            '        bendToCamber(it.group);            // 神龛、坐凳、匾额跟着拱背弯\n'
+            '        galleryGroups.interior.add(it.group);'
+        )
+        new_it = (
+            '        const it = window.BridgeInterior.build(T, {});\n'
+            '        bendToCamber(it.group);            // 神龛、坐凳、匾额跟着拱背弯\n'
+            '        if(window.BridgeConfig && window.BridgeConfig.batchGroup){\n'
+            '          (it.parts || []).forEach(function(p){ window.BridgeConfig.batchGroup(T, p); });\n'
+            '        }\n'
+            '        galleryGroups.interior.add(it.group);'
+        )
+        if old_it in upd:
+            upd = upd.replace(old_it, new_it, 1)
+
+        old_end = (
+            "    add('pav', gblock(0, 12.13, 0, 1.1, .30, .30, MAT_HEAD));                            // 脊饰\n\n"
+            "    bridge.add(gallery);\n"
+            "  }"
+        )
+        new_end = (
+            "    add('pav', gblock(0, 12.13, 0, 1.1, .30, .30, MAT_HEAD));                            // 脊饰\n\n"
+            "    // 静态几何合批：将 ~1,200 个廊屋/屋面零散构件压降至少量 draw call（详细模式按 4 段沿跨合批保留逐波显形）\n"
+            "    if(window.BridgeConfig && window.BridgeConfig.batchGroup){\n"
+            "      const batchCats = ['stairs', 'deck', 'support', 'columns', 'beams', 'rails', 'purlins', 'rafters', 'roof', 'pav'];\n"
+            "      const waveBucket = detailed ? function(m, mat){\n"
+            "        const ex = mat.elements[12] || 0;\n"
+            "        return Math.max(0, Math.min(3, Math.floor((ex + 26) / 13)));\n"
+            "      } : null;\n"
+            "      batchCats.forEach(function(cat){\n"
+            "        if(galleryGroups[cat]) window.BridgeConfig.batchGroup(T, galleryGroups[cat], waveBucket ? { bucketFn: waveBucket } : undefined);\n"
+            "      });\n"
+            "    }\n\n"
+            "    bridge.add(gallery);\n"
+            "  }"
+        )
+        if old_end in upd and 'batchCats' not in upd:
+            upd = upd.replace(old_end, new_end, 1)
+
+        if upd != src:
+            proto_html.write_text(upd, encoding="utf-8")
+            print("[OK]  已优化 prototype/index.html（接入 bridge-config.js + 静态几何合批 + 移除废弃脚本引用）")
+        else:
+            print("[SKIP] prototype/index.html 静态合批已是最新配置")
+
+    # 2. prototype/interior.js: 接入 shared/tex/plaque_0~2.png（离线 minitool 无 TexLoader 时自动零请求回退）
+    interior_js = ROOT / "prototype" / "interior.js"
+    if interior_js.exists():
+        src = interior_js.read_text(encoding="utf-8")
+        upd = src
+        old_fn = (
+            "  /* ===================== 匾额（无文字，深板 + 边框 + 两销钉） ===================== */\n"
+            "  function buildPlaque(THREE, mats, cfg) {\n"
+            "    var g = new THREE.Group();\n"
+            "    var x = cfg.x, w = cfg.w, h = cfg.h, top = cfg.top;\n"
+            "    var thBack = 0.06, thFace = 0.08;\n\n"
+            "    g.add(box(THREE, x - thBack / 2, x + thBack / 2, top - h - 0.06, top, -w / 2 - 0.07, w / 2 + 0.07, mats.frame));\n"
+            "    g.add(box(THREE, x - thFace / 2, x + thFace / 2, top - h - 0.02, top - 0.04, -w / 2, w / 2, mats.board));\n\n"
+            "    [-1, 1].forEach(function (o) {\n"
+            "      var z = o * w * 0.30;\n"
+            "      g.add(box(THREE, x - 0.05, x + 0.05, top - 0.02, top + 0.04, z - 0.02, z + 0.02, mats.woodDark));\n"
+            "    });\n\n"
+            "    return g;\n"
+            "  }"
+        )
+        new_fn = (
+            "  /* ===================== 匾额（深板 + 边框 + 两销钉 + 可选贴图 plaque_0~2.png） ===================== */\n"
+            "  function buildPlaque(THREE, mats, cfg, idx, opts) {\n"
+            "    var g = new THREE.Group();\n"
+            "    var x = cfg.x, w = cfg.w, h = cfg.h, top = cfg.top;\n"
+            "    var thBack = 0.06, thFace = 0.08;\n\n"
+            "    g.add(box(THREE, x - thBack / 2, x + thBack / 2, top - h - 0.06, top, -w / 2 - 0.07, w / 2 + 0.07, mats.frame));\n"
+            "    g.add(box(THREE, x - thFace / 2, x + thFace / 2, top - h - 0.02, top - 0.04, -w / 2, w / 2, mats.board));\n\n"
+            "    [-1, 1].forEach(function (o) {\n"
+            "      var z = o * w * 0.30;\n"
+            "      g.add(box(THREE, x - 0.05, x + 0.05, top - 0.02, top + 0.04, z - 0.02, z + 0.02, mats.woodDark));\n"
+            "    });\n\n"
+            "    var texBase = (opts && opts.plaqueTexBase !== undefined) ? opts.plaqueTexBase : '../shared/tex/';\n"
+            "    if (texBase && typeof window !== 'undefined' && window.TexLoader && typeof idx === 'number') {\n"
+            "      var faceMat = new THREE.MeshStandardMaterial({\n"
+            "        color: 0xffffff, roughness: 0.72, metalness: 0.08, transparent: true, opacity: 0\n"
+            "      });\n"
+            "      var yc = top - h / 2 - 0.03;\n"
+            "      var pw = w * 0.94, ph = h * 0.86;\n"
+            "      [-1, 1].forEach(function (side) {\n"
+            "        var plane = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), faceMat);\n"
+            "        plane.position.set(x + side * (thFace / 2 + 0.004), yc, 0);\n"
+            "        plane.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;\n"
+            "        plane.userData.noMerge = true;\n"
+            "        g.add(plane);\n"
+            "      });\n"
+            "      window.TexLoader.load(THREE, texBase + 'plaque_' + idx + '.png', { size: 512, key: false }).then(function (tex) {\n"
+            "        if (!tex) return;\n"
+            "        faceMat.map = tex;\n"
+            "        faceMat.opacity = 1;\n"
+            "        faceMat.transparent = false;\n"
+            "        faceMat.needsUpdate = true;\n"
+            "      }).catch(function () {});\n"
+            "    }\n\n"
+            "    return g;\n"
+            "  }"
+        )
+        if old_fn in upd:
+            upd = upd.replace(old_fn, new_fn, 1)
+        old_call = "addPart(PLAQUES[i].name, buildPlaque(THREE, mats, PLAQUES[i]));"
+        new_call = "addPart(PLAQUES[i].name, buildPlaque(THREE, mats, PLAQUES[i], i, opts));"
+        if old_call in upd:
+            upd = upd.replace(old_call, new_call, 1)
+        if upd != src:
+            interior_js.write_text(upd, encoding="utf-8")
+            print("[OK]  已优化 prototype/interior.js（三块匾额接入 shared/tex/plaque_0~2.png，离线自动回退）")
+        else:
+            print("[SKIP] prototype/interior.js 匾额贴图已是最新配置")
+
+    # 3. minitool/build_minitool.py: COPY_FILES 用 bridge-config.js 替换已废弃的 stairs.js
+    mt_py = ROOT / "minitool" / "build_minitool.py"
+    if mt_py.exists():
+        src = mt_py.read_text(encoding="utf-8")
+        if '"stairs.js",' in src:
+            mt_py.write_text(src.replace('"stairs.js",', '"bridge-config.js",', 1), encoding="utf-8")
+            print("[OK]  已更新 minitool/build_minitool.py（COPY_FILES 同步替换为 bridge-config.js）")
+        else:
+            print("[SKIP] minitool/build_minitool.py 无需变更")
+
+    # 4. showcase/index.html: 复用 shared/zhejiang-music.js 并清理重复的 showcase/js/audio.js
+    sh_html = ROOT / "showcase" / "index.html"
+    if sh_html.exists():
+        src = sh_html.read_text(encoding="utf-8")
+        if '<script src="js/audio.js"></script>' in src:
+            sh_html.write_text(src.replace('<script src="js/audio.js"></script>', '<script src="../shared/zhejiang-music.js"></script>', 1), encoding="utf-8")
+            print("[OK]  已更新 showcase/index.html（复用 shared/zhejiang-music.js 统一音频引擎）")
+        else:
+            print("[SKIP] showcase/index.html 音频引用已是最新配置")
+    dup_audio = ROOT / "showcase" / "js" / "audio.js"
+    if dup_audio.exists() and sh_html.exists() and "../shared/zhejiang-music.js" in sh_html.read_text(encoding="utf-8"):
+        dup_audio.unlink()
+        print("[DEL] 已删除重复音频文件: showcase/js/audio.js")
+
+
 def audit_and_clean(converted_pngs: list[str], clean_png: bool) -> None:
     if clean_png and converted_pngs:
         for name in converted_pngs:
@@ -370,7 +575,7 @@ def audit_and_clean(converted_pngs: list[str], clean_png: bool) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="编梁 · 北涧桥 P0 资产与大展视觉/降温一键优化")
+    parser = argparse.ArgumentParser(description="编梁 · 北涧桥 P0/P1/P2 资产、温控与架构一键优化")
     parser.add_argument("--skip-webp", action="store_true", help="跳过 PNG -> WebP 转换")
     parser.add_argument("--clean-png", action="store_true", help="转换后删除已被替换的原 PNG 与 NEW-*.png")
     args = parser.parse_args()
@@ -378,6 +583,7 @@ def main() -> None:
     download_decoders()
     patch_glb_loader()
     patch_showcase_perf()
+    patch_p1_p2_architecture()
     converted = [] if args.skip_webp else convert_pngs_to_webp()
     patch_html_images(converted)
     audit_and_clean(converted, args.clean_png)
