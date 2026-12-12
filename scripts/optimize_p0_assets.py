@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
-P0 资产、解码器与大展降温一键优化脚本（编梁 · 北涧桥）
+P0 资产、解码器与大展视觉/降温一键优化脚本（编梁 · 北涧桥）
 
 功能：
 1. 下载官方 Draco 与 Meshopt 解码器到 prototype/vendor/，实现 100% 本地离线加载。
 2. 修复 showcase/js/glb-loader.js 中 Emscripten Draco Module `.then` 引起的 Promise 微任务死循环卡死 Bug，
    并优化解码器 CDN 兜底顺序与超时时间（12s -> 5s）。
-3. 降温降负优化：
-   - showcase/js/app.js：DPR 上限 1.5 -> 1.25、关闭每帧阴影自动重算（改为每 10 帧刷新）、
-     平面水面倒影降频（每 2 帧 -> 每 4 帧）、切后台（document.hidden）暂停渲染；
+3. 视觉与降温降负优化：
+   - showcase/js/app.js：DPR 上限 1.25、锁帧 60fps（避免 120/144Hz 屏幕空烧 GPU）、
+     阴影改为纯事件驱动刷新（消除左侧地面树影随音乐闪烁并省去平时阴影 Pass）、
+     水面倒影按时间节流（每 120ms 刷新且星海模式跳过）、切后台（document.hidden）暂停渲染；
+   - showcase/js/bridge.js：修复灯笼与红绸因 `time * mMid` 相位跳变导致的鬼畜抖动，恢复舒缓微风轻摆；
+   - showcase/js/atmosphere.js：空闲预热星海（cosmos）环境贴图与全景图，消除切入星海时的卡顿；
    - showcase/js/audio.js：卷积混响脉冲 2.4s -> 1.2s、调度定时器 25ms -> 50ms；
    - showcase/js/music-particles.js：主粒子 16000 -> 6000、爆发粒子 2400 -> 900。
 4. 将 index.html / case.html 引用的高体积 PNG（assets/*.png）批量转为 WebP（宽 <= 1920px, quality=84），
@@ -153,7 +156,7 @@ def patch_glb_loader() -> None:
 
 
 def patch_showcase_perf() -> None:
-    # 1. showcase/js/app.js: DPR 1.25 + 静态阴影节流 + 倒影 4 帧一刷 + 切后台暂停渲染
+    # 1. showcase/js/app.js: DPR 1.25 + 锁帧 60fps + 纯事件驱动阴影（消除树影闪烁）+ 120ms 倒影节流 + 切后台暂停
     app_path = ROOT / "showcase" / "js" / "app.js"
     if app_path.exists():
         src = app_path.read_text(encoding="utf-8")
@@ -168,24 +171,88 @@ def patch_showcase_perf() -> None:
                 "  renderer.shadowMap.enabled = true;\n  renderer.shadowMap.type = THREE.PCFShadowMap;\n  renderer.shadowMap.autoUpdate = false;\n  renderer.shadowMap.needsUpdate = true;",
                 1,
             )
+        # 替换旧版 10 帧阴影轮询为纯事件驱动 + 60fps 锁帧
         updated = updated.replace(
-            "if ((reflFrameIdx++ % 2) !== 0) return;",
-            "if ((reflFrameIdx++ % 4) !== 0) return;",
-            1,
+            "  var _shadowFrame = 0;\n  function animate() {\n    requestAnimationFrame(animate);\n    if (document.hidden) return;\n    if ((_shadowFrame++ % 10) === 0) renderer.shadowMap.needsUpdate = true;",
+            "  function animate() {\n    requestAnimationFrame(animate);",
         )
-        if "if (document.hidden) return;" not in updated:
+        if "var _lastRenderMs = 0;" not in updated:
             updated = updated.replace(
                 "  function animate() {\n    requestAnimationFrame(animate);",
-                "  var _shadowFrame = 0;\n  function animate() {\n    requestAnimationFrame(animate);\n    if (document.hidden) return;\n    if ((_shadowFrame++ % 10) === 0) renderer.shadowMap.needsUpdate = true;",
+                "  var _lastRenderMs = 0;\n  var _shadowDirtyFrames = 3;\n  function markShadowDirty() { _shadowDirtyFrames = 2; }\n  setTimeout(markShadowDirty, 1600);\n  setTimeout(markShadowDirty, 3500);\n  function animate() {\n    requestAnimationFrame(animate);\n    if (document.hidden) return;\n    var _nowMs = performance.now();\n    if (_nowMs - _lastRenderMs < 15.8) return;\n    _lastRenderMs = _nowMs;\n    if (_shadowDirtyFrames > 0) { renderer.shadowMap.needsUpdate = true; _shadowDirtyFrames--; }",
                 1,
             )
+        # 水面倒影按时间节流（每 120ms 刷新，星海模式跳过）
+        updated = updated.replace("if ((reflFrameIdx++ % 4) !== 0) return;", "if ((reflFrameIdx++ % 2) !== 0) return;")
+        if "var _lastReflMs = 0;" not in updated:
+            updated = updated.replace(
+                "  var reflFrameIdx = 0;\n  function renderPlanarReflection() {\n    if (camera.position.y < 0.08) return;\n    // Render planar creek reflection every 2nd frame (imperceptible on rippled water, cuts reflection GPU cost 50%!)\n    if ((reflFrameIdx++ % 2) !== 0) return;",
+                "  var _lastReflMs = 0;\n  function renderPlanarReflection() {\n    if (camera.position.y < 0.08 || (atmo && atmo.getMood && atmo.getMood() === 'cosmos')) return;\n    var _rNow = performance.now();\n    if (_rNow - _lastReflMs < 120) return;\n    _lastReflMs = _rNow;",
+                1,
+            )
+        if "atmo.setMood(m);\n    markShadowDirty();" not in updated:
+            updated = updated.replace("atmo.setMood(m);", "atmo.setMood(m);\n    markShadowDirty();", 1)
+        if "atmo.setSeason(s);\n    markShadowDirty();" not in updated:
+            updated = updated.replace("atmo.setSeason(s);", "atmo.setSeason(s);\n    markShadowDirty();", 1)
+
         if updated != src:
             app_path.write_text(updated, encoding="utf-8")
-            print("[OK]  已优化 showcase/js/app.js（阴影按需刷新 + 倒影降频 + 切后台暂停 + DPR 1.25）")
+            print("[OK]  已优化 showcase/js/app.js（60fps 锁帧 + 事件驱动阴影防闪烁 + 120ms 倒影节流 + 切后台暂停）")
         else:
             print("[SKIP] showcase/js/app.js 已是最新配置")
 
-    # 2. showcase/js/audio.js: 卷积混响 2.4s -> 1.2s + 调度周期 25ms -> 50ms
+    # 2. showcase/js/bridge.js: 修复灯笼与红绸因 `time * mMid` 导致的鬼畜跳动
+    bridge_path = ROOT / "showcase" / "js" / "bridge.js"
+    if bridge_path.exists():
+        src = bridge_path.read_text(encoding="utf-8")
+        updated = src
+        old_lan = """      for (var li = 0; li < lanterns.length; li++) {
+        var lan = lanterns[li];
+        var ph = lan.userData.phase;
+        var lWave = kb > 0.002 ? Math.exp(-Math.pow((lan.position.x - activeNodeX) * 0.14, 2)) * (0.40 + mBass) : 0;
+        var swayBoost = 1.0 + (mMid * 1.45 + lWave * 1.65) * kb;
+        lan.rotation.z = Math.sin(time * (1.35 + mMid * 0.9) + ph) * 0.052 * swayBoost;
+        lan.rotation.x = Math.cos(time * 1.05 + ph * 1.3) * 0.032 * swayBoost;
+      }"""
+        new_lan = """      for (var li = 0; li < lanterns.length; li++) {
+        var lan = lanterns[li];
+        var ph = lan.userData.phase;
+        // Fixed gentle breeze frequency (never multiply `time` by fluctuating audio energy!)
+        lan.rotation.z = Math.sin(time * 1.15 + ph) * 0.032;
+        lan.rotation.x = Math.cos(time * 0.95 + ph * 1.3) * 0.020;
+      }"""
+        updated = updated.replace(old_lan, new_lan, 1)
+
+        old_silk = """        sw.position.y = Math.sin(time * (1.4 + mMid * 1.1) + sph) * (0.018 + mMid * 0.045 * kb);
+        sw.rotation.x = Math.sin(time * (1.65 + mHigh * 0.9) + sph) * (0.02 + mMid * 0.06 * kb);"""
+        new_silk = """        sw.position.y = Math.sin(time * 1.25 + sph) * 0.016;
+        sw.rotation.x = Math.sin(time * 1.45 + sph) * 0.018;"""
+        updated = updated.replace(old_silk, new_silk, 1)
+
+        if updated != src:
+            bridge_path.write_text(updated, encoding="utf-8")
+            print("[OK]  已修复 showcase/js/bridge.js（灯笼与红绸改为平滑微风轻摆，彻底消除鬼畜抖动）")
+        else:
+            print("[SKIP] showcase/js/bridge.js 已是最新配置")
+
+    # 3. showcase/js/atmosphere.js: 空闲预热星海（cosmos）环境贴图与全景，消除切星海卡顿
+    atm_path = ROOT / "showcase" / "js" / "atmosphere.js"
+    if atm_path.exists():
+        src = atm_path.read_text(encoding="utf-8")
+        updated = src
+        if "getEnvMap('cosmos')" not in updated:
+            updated = updated.replace(
+                "    if (env.ensureSeasonalTextures) env.ensureSeasonalTextures('autumn');",
+                "    if (env.ensureSeasonalTextures) env.ensureSeasonalTextures('autumn');\n    setTimeout(function () { try { getEnvMap('cosmos'); ensurePanoLoaded('cosmos'); } catch (e) {} }, 1800);",
+                1,
+            )
+        if updated != src:
+            atm_path.write_text(updated, encoding="utf-8")
+            print("[OK]  已优化 showcase/js/atmosphere.js（空闲预热星海环境贴图与全景，减少切星海卡顿）")
+        else:
+            print("[SKIP] showcase/js/atmosphere.js 已是最新配置")
+
+    # 4. showcase/js/audio.js: 卷积混响 2.4s -> 1.2s + 调度周期 25ms -> 50ms
     audio_path = ROOT / "showcase" / "js" / "audio.js"
     if audio_path.exists():
         src = audio_path.read_text(encoding="utf-8")
@@ -206,7 +273,7 @@ def patch_showcase_perf() -> None:
         else:
             print("[SKIP] showcase/js/audio.js 已是最新配置")
 
-    # 3. showcase/js/music-particles.js: 降低粒子总数量，减轻半透明叠画 GPU 负载
+    # 5. showcase/js/music-particles.js: 降低粒子总数量，减轻半透明叠画 GPU 负载
     mp_path = ROOT / "showcase" / "js" / "music-particles.js"
     if mp_path.exists():
         src = mp_path.read_text(encoding="utf-8")
@@ -301,19 +368,9 @@ def audit_and_clean(converted_pngs: list[str], clean_png: bool) -> None:
             extra.unlink()
             print(f"[DEL] 已清理历史过渡图: assets/{extra.name}")
 
-    tex_dir = ROOT / "shared" / "tex"
-    if tex_dir.exists():
-        big_pngs = [p for p in tex_dir.glob("*.png") if p.stat().st_size > 2 * 1024 * 1024]
-        if big_pngs:
-            total_mb = sum(p.stat().st_size for p in big_pngs) / 1024 / 1024
-            print(f"\n[INFO] 检测到 shared/tex/ 下仍有 {len(big_pngs)} 张 >2 MB 的 PNG 原图（合计 {total_mb:.1f} MB）：")
-            for p in sorted(big_pngs):
-                print(f"       - {p.relative_to(ROOT)} ({p.stat().st_size / 1024 / 1024:.2f} MB)")
-            print("       请核对 shared/flora.js 与 showcase/js/environment.js 实际引用后决定是否转 WebP/JPG 或清理。")
-
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="编梁 · 北涧桥 P0 资产与降温一键优化")
+    parser = argparse.ArgumentParser(description="编梁 · 北涧桥 P0 资产与大展视觉/降温一键优化")
     parser.add_argument("--skip-webp", action="store_true", help="跳过 PNG -> WebP 转换")
     parser.add_argument("--clean-png", action="store_true", help="转换后删除已被替换的原 PNG 与 NEW-*.png")
     args = parser.parse_args()
