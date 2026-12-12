@@ -1,177 +1,77 @@
-# HANDOFF · 编梁 / 北涧桥
+# HANDOFF · 泰顺北涧桥（多入口 3D 架构与交接手册）
 
-最后更新：2026-11-26（第 2 轮迭代：三态反事实实验 + 匠作节点/手感/微距精调 + 华灿奖数媒参赛包全量同步）
+最后更新：2026-12-11（第 3 轮 · P0/P1/P2 性能与架构重构：本地 Draco/Meshopt 解码、GPU 温控、工坊静态合批、音频统一与冗余资产清理）
 
 ## 一句话状态
 
-一个单页 Three.js 交互作品：玩家从两根牛头开始，编三节苗、五节苗，拆架，压载，再一根一根起廊屋；有速览（14 步）和匠作（23 步）两种模式，外面套了一个纸质案例页。模型 51.87 m、20 间、84 柱；3 排三节苗 + 5 排五节苗交错。**本轮（10-23 晚）把拱架抬到实测矢高 4.90 并改成真编织**（五节苗骑在三节苗斜苗上、x≈±7 交叉、中段从下面托住平苗），廊屋换成四柱九檩断面，屋面抬到脊 deck+4.70 / 檐 deck+2.90，楼阁面阔 9.48 重檐，桥头屋做成四角四幢，两岸陡崖放缓，案例页五张截图已重拍。
+项目已演进为**四入口零构建 Three.js r128 互动作品**，完整覆盖视觉门户、沉浸式三维大展（含 Blender 高精全桥 GLB + 四季五时辰 + 浙江民乐音画联动）、亲手编梁工坊（14 步速览 / 23 步匠作 / 三态反事实实验）以及小红书离线小工具包。全桥实测口径统一为 **51.87 m 全长、29.0 m 净跨、20 间 84 柱、3 排三节苗 + 5 排五节苗交错**。
 
-当前最需要做的一件事：**人工对着新结构过一遍手感**——拖拽吸附半径、节点特写机位在新几何下还没人工核过；排数/节点对位仍需测绘图或传承人核对。
+## 入口与本地运行
 
-## 入口与运行
+- 本地服务（**务必使用 `serve.py`，启用 `Cache-Control: no-store` 防止缓存**）：
 
-- 案例页：`index.html`（根目录）
-- 交互体验：`prototype/index.html`
-- 本地服务（**用这个，no-store 防缓存**）：
-
-```
+```powershell
 python serve.py 8766
 ```
 
-- 案例：http://localhost:8766/index.html
-- 体验：http://localhost:8766/prototype/index.html
-- 直接双击 `prototype/index.html` 也能开；所有依赖在 `prototype/vendor`，模块都是 classic script。
+| 入口 | 路径 | 说明 |
+|---|---|---|
+| 视觉门户 | `http://localhost:8766/index.html` | 卷轴叙事门户（`portal/`），接入 `shared/zhejiang-music.js` |
+| 三维大展（主展厅） | `http://localhost:8766/showcase/index.html` | Blender 高精全桥 GLB（`beijian_bridge_full_opt.glb`）+ 5 时辰（暮霭/清晨/正午/夜灯/星海）+ 四季 + 碇步抚琴 + 音画粒子 |
+| 亲手编梁工坊 | `http://localhost:8766/prototype/index.html` | 14 步速览 / 23 步匠作 / 三态反事实实验 / 榫卯图鉴 |
+| 纸质案例页 | `http://localhost:8766/case.html` | 平面编辑风案例说明页（展示图已转 WebP 并启用懒加载） |
+| 小红书离线小工具 | `minitool/`（`python minitool/build_minitool.py`） | 从 `prototype/` 打包离线无 fetch/WASM 的单包 zip |
+| 设计学院 / 调研 | `design-school/` | 专题设计研究与任务档案 |
 
-## 先读什么
+## 核心文件地图
 
-1. `PLAN.md` — 产品决策、结构、排期、考据与边界。
-2. `specs/precision-layout.md` — 实测图对照、20 间表、标高链与四角桥头屋尺寸（本轮主要依据）。
-3. `specs/qa-detail.md` — 匠作模式的审计与修复清单。
-4. `prototype/README.md` — 操作、模式、声音、视图。
-5. `prototype/index.html` — 主文件（约 98 KB，单文件 IIFE）。
+### 根目录
+- `index.html`、`case.html`、`README.md`、`CHANGELOG.md`、`PLAN.md`、`HANDOFF.md`、`serve.py`
+- `assets/` — 案例与门户展示图（已通过 `scripts/optimize_p0_assets.py` 优化为 WebP）
+- `scripts/optimize_p0_assets.py` — 一键执行 P0/P1/P2 本地化、温控与架构补丁脚本（拉取本地 `draco_decoder.js` / `meshopt_decoder.js`、PNG→WebP、校验温控、工坊合批、匾额贴图与音频统一）
 
-## 文件地图
+### `showcase/`（三维大展）
+- `index.html` — 主展厅入口（已切换至共享音频 `../shared/zhejiang-music.js`）
+- `js/glb-loader.js` — 内置轻量 GLB 加载器，优先读取本地 `../prototype/vendor/draco_decoder.js` 与 `meshopt_decoder.js`（含 Emscripten `Module.then` 死循环修复）
+- `js/bridge.js` — 优先加载 `../blender/beijian_bridge_full_opt.glb`，404/失败时回退 `../blender/beijian_upper_roof_layer.glb` 与程序化桥体；灯笼与垂带摆动采用独立平滑相位（无音频倍频抖动）
+- `js/atmosphere.js` — 暮霭/清晨/正午/夜灯/星海 5 时辰 + 四季切换 + 1.8s 延迟静默预热星海 `envMap`/全景，消除首次切星海卡顿
+- `js/environment.js` — 泗溪地形、碇步石琴、溪水倒影（`PlanarWaterReflector` 按 120ms 节流并在星海跳过）与古树民居
+- `js/app.js` — 主循环（60 fps 上限、DPR 1.25、后台自动暂停、`shadowMap.needsUpdate` 事件驱动按需刷新，杜绝清晨光影闪烁）
+- `js/music-particles.js` — 音画粒子系统（主粒子 6,000 + 爆发粒子 900，控温流畅）
 
-根目录：
+### `prototype/`（亲手编梁工坊）
+- `index.html` — 场景、14/23 步状态机、廊屋、力流、三态反事实实验、测验与音频接线
+- `bridge-config.js` — **共享几何常量单一数据源 + 零依赖静态合批工具 `BridgeConfig.batchGroup`**（将廊屋、桥头屋、陈设 ~1,750 次 draw calls 降至 ≤ 200 次，同时保留详细模式 4 段逐波显形与线框子节点）
+- `interior.js` — 神龛、香案、长凳、雀替与三块匾额（在非离线环境下自动通过 `TexLoader` 挂载 `../shared/tex/plaque_0~2.png`，`minitool/` 离线模式零请求平滑回退）
+- `bridgehead.js` — 四角桥头屋（参数化局部坐标）
+- `precision-roof.js` / `precision-materials.js` — 实体瓦垄与程序化 PBR 材质
+- `joints.js` / `joint-gallery.js` — 榫卯节点与六式独立图鉴
+- `environment.js` — 青山绿水与地形函数 `terrainY`（引用 `../shared/tex/leaf_camphor_a.png`）
+- `audio.js` — 工坊独立离线音效（保持自包含以兼容 `minitool/`）
+- `vendor/` — `three.min.js` (r128)、`OrbitControls.js`、`postprocess.js`、`draco_decoder.js`、`meshopt_decoder.js`
 
-- `index.html` — 案例封面页（纸质编辑风，引用 `assets/*.png`）。
-- `assets/` — 案例页截图（`bridge-full.png`、`arch.png`、`san.png`、`wu.png`、`build.png`；2026-10-23 晚按新模型全部重拍）。
-- `PLAN.md`、`HANDOFF.md`、`serve.py`（no-store 开发服务器）。
-- `泰顺廊桥-网络作品图谱.html` — 早期调研页，独立，不参与作品。
+### `shared/` 与 `blender/`
+- `shared/zhejiang-music.js` — **统一浙江民乐 WebAudio 引擎**（供 `index.html` 与 `showcase/index.html` 共享，已应用 1.2s 混响 + 50ms 调度间隔控温参数）
+- `shared/sky/`（`sky_*.bin` + `.json`）— 供 `prototype/index.html` 通过 `shared/sky-hdr.js` 加载的 IBL 天空球
+- `shared/tex/` — 仅保留实际引用贴图：`leaf_camphor_a.png`、`bark_s.jpg`、`mountains.jpg`、`plaque_0~2.png`
+- `shared/flora.js` / `shared/matte.js` / `shared/tex-loader.js` / `shared/sky-hdr.js` — 共享植被、远山、抠像与天空工具
+- `blender/` — `beijian_bridge_full_opt.glb`（主展厅全桥）、`beijian_upper_roof_layer.glb`（降级回退顶层）、`未命名.blend`（源文件）
 
-`prototype/`：
+## 近期已完成里程碑（PR #1 – #6）
 
-- `index.html` — 场景、交互、14/23 步状态机、廊屋、力流、结构视图、测验、音频接线。
-- `environment.js` — 青山绿水（山体、河道、树、雾、白天光；地形断面 `terrainY` 同时供石阶/排柱取地）。
-- `audio.js` — 程序化环境声/木作音效/中文语音（`BridgeAudio`）。
-- `copy.js` / `copy-detail.js` — 速览/匠作文案、知识、鼓励、测验。
-- `joints.js` — 榫卯节点（方榫、卯口、木销、别压、牛头卯口）。
-- `stairs.js` — 旧的两岸折返石阶模块；**当前主文件不再调用它**（石阶直接在 buildGallery 里按东 16 / 西 26 级生成）。
-- `bridgehead.js` — **四角桥头屋**（v2：局部坐标 + `corner/baseDepth` 参数，`BridgeHead.corners` 给落位表；北岸两幢靠 `group.scale.z=-1` 镜像）。
-- `interior.js` — 神龛、香案、匾额、长凳、雀替。
-- `precision-materials.js` — 程序化 PBR 木/石/瓦（反照率/法线/粗糙度）。
-- `precision-roof.js` — 实体瓦垄、脊梁、脊端、封檐板（跟随主文件传的 `ridgeY/eaveY/profile`）。
-- `joint-gallery.js` — 榫卯节点图鉴（独立窗口、六式装配动画；`JointGallery.open()`）。
-- `vendor/` — three r128 + OrbitControls。
+1. **PR #1**：建立根 `README.md` 与 `CHANGELOG.md`，清理根目录 14 份零散升级说明。
+2. **PR #2**：新增 `scripts/optimize_p0_assets.py`（本地化 Draco/Meshopt 解码器、WebP 转换与懒加载），清理 `blender/未命名.blend1` 并补充 `.gitignore`。
+3. **PR #3**：修复 Emscripten 1.38 `DracoDecoderModule` 返回含 `.then` 属性对象引发的 ES6 Promise 无限微任务死循环（导致页面卡死与无法加载全桥 GLB）。
+4. **PR #4**：加入 GPU/CPU 温控补丁（DPR 1.25、后台暂停、混响 1.2s、调度 50ms、粒子减负）。
+5. **PR #5**：清理 `shared/tex/` 下 5 张未引用原图（34.3 MB）；锁定 60 fps 流畅上限；改用事件驱动 `shadowMap.needsUpdate` 根除清晨树影闪烁；水面倒影 120ms 节流；修复灯笼/垂带鬼畜抖动；加入星海场景 1.8s 延迟预热。
+6. **PR #6（本轮）**：
+   - `prototype/` 新增 `bridge-config.js` 实现共享尺寸常量与静态几何合批（draw calls 从 ~1,750 压降至 ~150–200），同步更新 `minitool/build_minitool.py` 并删除废弃的 `prototype/stairs.js`。
+   - `prototype/interior.js` 接入 `shared/tex/plaque_0~2.png` 实拍匾额贴图（`minitool/` 自动离线回退）。
+   - 统一 `showcase/index.html` 与门户共用 `shared/zhejiang-music.js`，删除重复的 `showcase/js/audio.js` 与废弃的 `shared/zhejiang-audio.js`。
+   - 二次资源审计并清理未引用文件约 12.8 MB（`shared/models/*`、`leaf_bamboo_a.png`、`leaf_maple_a.png`、`ground_d.jpg`、`dragon_scale*.png`）。
 
-`specs/`：每个模块一份接入说明；`perf-audit.md`、`qa-detail.md`、`precision-layout.md` 是三个总报告。
+## 已知边界与注意事项
 
-## 已经做完
-
-- 14 步速览；23 步匠作（牛头 2、三节苗 3、五节苗 5、剪刀苗、横串、拆架、压载、铺桥面、将军柱、立柱、上梁、架檩、铺椽、盖瓦、起楼阁、收尾）。
-- 三段式结构视图（全部/拱架/三节苗/五节苗/侧视）、力流、抽一根五节苗的反事实。
-- 打开场先看合龙、开始后淡出；拖拽/回车/「自动入卯」；放错弹回。
-- 51.87 m 全长、47.40 m 廊屋 + 两端 2.235 m 平台、20 间、21 榀 × 4 柱 = 84 柱、2.37 m 柱距、拱跨 29.0（X=14.5）、16/26 级石阶、屋顶 51.87。
-- 2026-10-23 早一轮：匠作卡步根因修复（RAF 兜底）、3+5 排交错、PBR 材质真正接入、环境精化、`serve.py`。
-- **2026-10-23 晚（本轮，依据 `precision-layout.md`）**：
-  - 拱架抬到实测矢高：三节苗平梁节点 y=5.90（上弦面 6.10 = 桥面 − 0.22，spec §3.1），矢高 4.90；五节苗 ±9.48 节点 4.03（骑在三节苗斜苗上，隔节点木）、平苗 5.54（上顶 5.70 = 三节苗下皮，从下面托住）；两套斜苗在 x≈±7 交叉，「编」可见；文案「顶在三节苗的横梁下面」从此与几何一致。
-  - 四柱九檩断面：檐柱 ±2.45（顶 +2.55）+ 金柱 ±1.35（顶 +3.75）、每榀穿枋/瓜柱/三架梁/脊瓜柱、9 道檩（z = 0, ±0.675, ±1.35, ±2.025, ±2.70）、挑枋出 0.25、风雨板下半墙、椽沿 30° 屋面坡。
-  - 屋面抬高：脊 deck+4.70（11.02）/ 檐 deck+2.90（9.22），瓦垄/封檐/脊饰跟随；两端加山墙封三角。
-  - 楼阁重建：面阔 9.48，腰檐（脊 11.32）浮出主屋面，平座栏杆 + 上檐脊 12.00。
-  - 四角桥头屋：`bridgehead.js` 重写为局部坐标参数化小屋（石台基、敞廊、格扇窗、瓦顶），落位 x ±20.5 / z ±5.15 / 地面 5.35，台基深度东 2.75 / 西 4.35，正好坐到两岸台地上；脊 11.75，低于楼阁、高于廊屋（「一峰四坡」）。
-  - 环境层：桥台外直墙改两段坡（13.2–15.9 陡崖 −5.9→−1.6、15.9–18.6 岩台→0.1），崖壁着岩色、崖脚散大块石；溪水压深（deep 0x0d4043 / shallow 0x39756c）；桥头屋与石阶范围内不种树；近桥大阔叶移到西岸。
-  - 相机：默认机位退到 (20, 16.5, 84) / 目标 (2, 5.2, 0)，侧视 (0, 8, 72)，maxDistance 130；压载块落位 6.90 对齐桥面顶。
-- **2026-10-23 夜（内部对位轮）**：
-  - `interior.js` 对位新断面：长凳从「两端各一段、z ±1.32」改为「边廊通长四段（x ±5.5..±13.5）、zc ±1.80、靠背贴栏杆 2.18」；匾额从悬空（top 8.36、x ±13.90 不在榀上）改为贴穿枋底（top 8.70）并落在榀上（x ±14.22 / 0）；雀替从旧柱位（z ±2.15、y 7.88..8.37）改到檐柱头（z ±2.45、y 8.43..8.91、x ±11.85 榀上）；神龛 zc 1.20→1.44 让开 f10 金柱（原坐标会与柱相撞）。
-  - 廊柱脚下加 84 块柱础石（0.36×0.12×0.36，随 stairs 石材cat 显形）。
-  - 廊屋内加三盏暖色点光（不投影），解决屋面挡光后内部全黑；透过檐口开口带出暖意。
-  - 屋面起翘收敛：roofY 的檐口 lift .16→.10、角部 corner .8→.22（原 0.8–1.0 m 的翘角把楼阁小屋顶扭成布片）；楼阁脊饰块 1.6×0.42→1.1×0.30。
-- **2026-10-23 夜二（节点构造可视化轮，起因：用户圈住交叉区问「榫卯是怎么接的」）**：
-  - `buildTies` 重写：六道接合节点线（斜苗交点 ±7、五节苗搭三节苗 ±9.48、平苗叠压 ±4.74），每道 = 横串节点木夹住交叉点 + 每排一根**竖向木销**（带两端销帽，`pegMesh`）穿透上下构件；速览/匠作两种模式都显示。
-  - 斜苗交点 ±7 加**别压半榫套口**（`BridgeJoints.crossing`，按新拱斜率传 `angleA/angleB`，套口内置横串/木销藏进节点木里）；旧调用（±9.48/±4.74、旧角度）已删。
-  - 苗端接头 `joint()` 从「躺倒的粗圆柱」改为竖向穿销（复用 `pegMesh`，len 0.8，userData.system 标到组内全部 mesh，结构视图过滤不受影响）。
-  - 相机 `minDistance` 22→8（`HOME_MIN_DISTANCE` 同步）：用户可以自己凑近看节点——这是「想看清接合」的最大解锁。
-  - 文案：打横串步骤的 hint/knowledge/joint 改为点明「节点木夹持 + 竖向木销穿锁 + 别压互锁」。
-  - 教学口径：编梁拱的接合主力是**搭接承压 + 节点木夹持 + 木销穿锁**（无钉无铆指无金属件），卯口承插主要在牛头；不是家具式处处透榫。
-- **2026-10-24（移动端轮）**：
-  - 视口：`maximum-scale=1, user-scalable=no, viewport-fit=cover`；canvas `touch-action:none`；`overscroll-behavior:none` 防下拉刷新。
-  - 竖屏专用机位：`HOME_PORT = (34, 21, 66) → (0, 4.8, 0)`，fov 44——竖屏横向视场只有 ±9°，全长装不下（解析算过：±26 m 需 170 m 外的近轴机位，且会被东岸桥头屋挡住），改为「拱与楼阁居中」的主体构图，两端出画；`applyHomeCam()` 按横竖屏切 fov（44/37），用户没自己转过视角时 resize/转向自动重摆（`cameraAtHome` 判定）。
-  - 性能分档：`COARSE`（pointer:coarse 或 ontouchstart）→ 像素上限 2.6MP（桌面 4.2）、阴影贴图 1024（桌面 2048）。
-  - 布局：header/HUD/views/cta/autoBtn/toast 接 `env(safe-area-inset-*)`；移动端 header gap 收紧、tool 缩字号一行放下、sub 与 views 的 vlabel 隐藏、views 移到底部（合龙后才出现）、toast 移到顶部图例下方、veil 关 backdrop-filter。
-  - 图鉴窗口竖屏：提示移到舞台左上、滑杆左下、重播右下，互不叠压。
-  - 已验证（390×844）：开场卡、整桥构图、播放态 HUD/提示、图鉴窗口、案例页排版；横屏 1600×900 零回归（fov 37 / 机位不变）。
-  - 测试坑：节流标签整页冻结（DOM 也不重绘），验证布局要么导航后立刻截（新导航有绘制突发），要么读 getBoundingClientRect。
-- **2026-11-26（第 2 轮 · 三态反事实实验与匠作手感/节点精调）**：
-  - `prototype/joints.js` `COORDS` 对齐实测二轮参数（`14.5 / 1.10 / headTopY 0.85 / crossing 7.0,4.86`），`headMortises` 兼容 `headSlotZ` 传参，`node()` 按三节苗（半径 0.29 / 方套 0.66）与五节苗（半径 0.22 / 方套 0.52）自适应包裹。
-  - 补齐 `PLAN.md` 全部三项反事实对比实验（`setCounterfactual('wu' | 'braces' | 'nails')` + `?cf=` 深链 + `#telemetry` 联动）：**少五节苗**（缺失虚框 + 退化下沉）、**抽剪刀苗**（实时横向周期侧晃）、**换铁钉（相传文兴桥反例）**（寒铁钉与朱砂木纹劈裂线 + 桥身扭转致斜）。
-  - 匠作模式升级双构件到位才生成的对称双榫状态机（`placedSegs` + `addNodeDetails`，修复 `makeArch` 左岸重复节点）、细圆木隐形射线拾取代理盒、保持抓点偏移、PC/触屏自适应磁吸阻尼（1.85m / 2.35m）、7 处精选关键节点微距特写 + 局部 `±8m` 高清阴影视锥（点击画布立即回位并提前推进步进）、修正 `doLoad` 残余 `-0.02` 与 `doTies` 4600ms 等待，以及 10 页说明/4 张展板/1080p 演示视频全量同步。
-- **2026-10-24（移动端二轮，用户真机反馈）**：
-  - 真机（手机访问 github.io 部署版）截图两处问题：自动入卯被 HUD 盖住；讲解语音默认开。
-  - 自动入卯：移动端挪到屏幕中部 `top:50%`（与 CTA 同槽——CTA 只在动作步出现、自动入卯只在拖拽步出现，互斥不同现，且隐藏的 CTA 是 opacity+pointer-events:none 不会挡点击）；桌面保持底部居中不变。已验证 390×844 下按钮中心 (195, 422)，HUD 顶 665，零重叠。
-  - 语音默认关：`state.voice` 默认 false、按钮初始「语音 · 关」；首次点按打开并播「语音已打开」。
-  - 注意：用户手机看的是 github.io 部署版，改完要重新部署才生效。
-- **部署（2026-10-24）**：本地已是 git 仓库（origin = taishun-langqiao，Pages 已开，https://xxxrickymorty-dev.github.io/taishun-langqiao/ 就是手机看的那条地址）。本机网络 `github.com:443` 被挡但 `api.github.com` 通——git push 失败时改走 REST API：单文件 PUT /contents，新仓库用 git/blobs → git/trees → git/commits → PATCH refs（空仓库要先 PUT 一个 README 初始化）。本轮已把三个改动文件 API 推上 taishun-langqiao，并新建了 beijian-bridge（同内容，Pages 已启用）。已对齐（2026-10-24）：代理(127.0.0.1:7897)下 `git pull --rebase` + push，两仓 main 均在 ff97d2d。本仓库配置了局部代理 `git config http.proxy http://127.0.0.1:7897`——代理关掉后推送会失败，届时 `git config --unset http.proxy` 移除，或改用 REST API 路线。
-- **2026-10-23 夜三（用户反馈：特写太快看不清 + 图二空中两个悬空物）**：
-  - `precision-roof.js buildOrnament` 的鸱吻悬空 1.1 m 根因：它的几何是局部坐标、mesh.position 摆在 ±26.11，而主文件压纵坡用的是 `camberAt(几何局部 x)` ≈ 0——瓦垄/脊梁是世界坐标几何所以沉了，唯独鸱吻没沉。修法：`geo.translate(世界x, …)` 把世界 x 烘进几何、mesh.position 归零。复验：±26.11, y 11.54 → 10.44，正坐在脊梁端（顶 10.26）上。
-  - 节点特写改节奏：进 0.9s / 驻留 2.6s / 回 0.9s（原 0.6/1.1/0.7），匠作落位后停 4700ms（节点特写关时仍 2400）；剪刀苗/横串步骤的 withFocus 同步 4700。
-  - 特写机位退到构件排外：偏移 (1.8,1.0,2.6) → (1.2,1.9,5.4)，原来会怼进梁堆（用户截图一就是相机贴在三节苗圆木上）。
-  - 特写期间点一下画布 = 立即回位交还控制（`cancelJointFocus`：杀 camera/target 上的焦点补间 + 0.25s 快速回位 + enabled/minDistance 复原）；不想等特写的用户不用干等。
-  - 剪刀苗/横串的特写焦点改到真实构造点：(8.4, 4.9, 0) / (7, 4.9, 0)。
-  - 测试注意：IAB 后台/失焦时 RAF 深度节流，相机补间会冻结而 setTimeout 流程照走——自动化走查特写节奏必须在可见前台，否则读数全是「相机没动」。
-- **2026-10-23 夜四（用户需求：接合处另开窗口动画讲解）**：
-  - 新模块 `prototype/joint-gallery.js`：`window.JointGallery.open(idx)` 拉起独立「榫卯节点图鉴」窗口——六式接合（牛头承插 / 搭接穿销 / 别压半榫 / 骑搭节点 / 平苗叠压 / 柱脚暗榫），每式一个迷你三维装配动画（构件沿插入方向滑/落、木销最后打穿）+ 两句讲解 + 进度条逐帧拖看 + 重播 + 拖动旋转（方位角锁初始视角 ±55°，防止转到梁轴线上看不出交叉）。
-  - 入口：主界面右上角「节点图鉴」按钮 + 合龙卡片「节点图鉴」；←/→ 切式、`R` 重播、`Esc` 关闭。窗口打开才跑自己的 RAF，关闭即停。
-  - 主体验侧同步：苗端接头 `joint()` 改竖向穿销、buildTies 六道节点 kit、相机 minDistance 22→8（见夜二/夜三条目）。
-  - 调试钩子：`JointGallery._snap(p)` 把当前式直接摆到装配进度 p 并渲染一帧；`_state` 暴露内部。**测试大坑：节流标签里 canvas 截图是旧帧**——验证装配逻辑用 `_snap` + 读 `_state.parts[].obj.position` 断言，不要信节流标签的截图。
-  - 已验证：六式 `_snap(1)` 后全部构件坐标 === toP；1/3/4/5 式截图肉眼核对过构图；demo4 的梁曾因 `rotation.z` 覆盖 cylMesh 的轴转而竖立——叠加俯仰角要写 `π/2 + 坡度`。
-- 实体瓦垄/脊饰、PBR 材质、内部、声音/语音、HUD「为什么」、小测验。
-- 性能：像素上限 4.2MP、静态阴影（tween 时刷新）、拖拽关投影、tip transform 节流、克隆/廊屋淡入后转不透明、力流点合并为单个 Points、自动降质。
-- 案例页：封面 → 01 案例 → 02 结构 → 03 做法 → 04 数据 → 05 制作；CTA 进 `prototype/index.html?auto=1`。
-
-## 最近一轮验证（2026-10-23 夜）
-
-- `?built=1` / `?detail=1` / `?view=arch|san|wu` / `?auto=1`（速览开到第 0 步待拖）加载与运行无控制台错误。
-- `?autodetail=1` 完整跑完 23 步：合龙卡片出现、力流亮起、无报错、无卡步（节点轮改动后复验通过）。
-- 近景核对交叉区（view=arch + 凑近到 8 m）：节点木、带帽竖销、别压半榫套口都清晰可读。
-- 近景核对拱架（`?view=arch` + 手动运镜）：五节苗在牛头附近骑上三节苗斜苗、x≈±7 交叉、中段托住平苗，剪刀苗/横串/牛头各就各位。
-- 性能实测（detail 静态，1600×900）：**60 fps**，约 1750 draw calls/帧、4.8 万三角面/帧（未合批，合批后目标见 `precision-layout.md` §6）。
-- 内部近景：柱础石、长凳边廊通长、神龛让开金柱、内部暖光都确认到位。
-- 案例页截图：五张按精度二轮重拍；`bridge-full.png` 在屋面起翘收敛后再拍一张（其余四张内容未受影响）。
-
-## 未完成 / 下一轮优先级
-
-1. **人工手感复验**：拖拽吸附半径 1.5 在新几何（苗更高更陡）下是否好抓；节点特写机位 `focusJoint` 偏移 (1.8, 1.0, 2.6) 对新节点高度是否合适；qa-detail 的特写机位 5.2 m 未收窄到 spec 的 2–3 m。
-2. **结构考据核对**：3+5 排是 PLAN.md 的口径；本轮五节苗「骑斜苗、托平苗」按 spec 标高链 + 刘杰口径取的——找测绘图或传承人核一次，重点：平梁叠压方向、±9.48 节点关系、排间距。
-3. **榫卯状态机**：每根仍只在一个上节点装一次节点组，只有单侧榫；`joints.md` §5.1 的 `placedSegs/detailedNode` 可补双侧榫、去重、真实半榫。
-4. **合批**：实测约 1750 draw calls/帧（桌面 60 fps），目标机可能吃紧；按 `precision-layout.md` §6 预算做 InstancedMesh/按间合批，静态件合并、保留 category 级显形。
-5. **QA 剩余项**：近景阴影 texel 粗（桥加长后阴影相机要重估）、镜像屋面法线 workaround、PBR 颜色烘焙导致逐根色差只剩亮度抖动。
-6. **真实感候选**（未做）：拱脚/牛头落到桥台石卯口；桥面板留 2–3 cm 缝（现在间缝 8 cm 偏大）；瓦色新旧两档随机；匾额加文字贴图。
-7. **手机端**：2026-10-24 已做第一轮（见移动端轮条目）；待真机复核拖拽手感与帧率（自动化环境无法模拟触控与真实 GPU）。
-
-## 调试参数与钩子
-
-- `?auto=1` 速览直接开始。
-- `?built=1` 静态整桥（速览）。
-- `?detail=1` 静态匠作（23 步、详细廊屋、屋面椽/瓦）。
-- `?clean=1` 隐藏所有 UI，适合截图。
-- `?view=arch|san|wu` 配合 `?built/detail` 直接切结构视图。
-- `?autodetail=1` 自动跑匠作；**必须在可见标签页**，后台标签 RAF 暂停，会停在第一步。
-- `window.__proto`：`camera`、`controls`、`state`、`renderer`、`scene`、`bridge`、`setForce`、`archForces`、`preview()`。
-- HUD：`#jointBtn`（节点特写开关）、`#autoBtn`（自动入卯）、`#soundBtn`、`#voiceBtn`、`#views`。
-
-## 容易踩的坑
-
-- **改代码刷新没变化 = 浏览器缓存**。用根目录 `python serve.py 8766`（no-store，日志写 serve.log）起服务；`python -m http.server` 不发缓存头，Chromium 会吃旧 JS。若报端口被占用：`netstat -ano | findstr :8766` 找 PID，`taskkill /F /PID <pid>` 后重试（Windows 上多个 http.server 能同时绑一个端口，别只杀一个）。
-- `prototype/index.html` 里常量分工：`ROWS`（两套系统的排位 z）、`FRAME_HALF`/`FRAME_BAY`（廊屋柱网）、`HALF_LEN`（总长）。
-- **拱架节点是手写常量**：`SAN`/`WU` 数组、`sanY()`、`wuY()`、`buildTies` 的木销高度必须一起改；三节苗平苗 5.90 与五节苗平苗 5.54 的 0.36 差 = 两根梁半深之和，动了就穿模；props 临时支架顶 5.7 对着三节苗平苗下皮，动拱要一起动。
-- **buildTies 的节点 kit 硬编码了拱斜率**（sanSlope/wuSlope2，传给 `BridgeJoints.crossing` 的角度）：改 SAN/WU 或 Y0 后这两行要重算；crossing() 的 angleA/angleB 是「±atan(斜率)」，x>0 取负（向 +x 下坡）。
-- `joint()`/`pegMesh` 返回的是 Group（销杆+两帽）：`userData.system` 靠 traverse 打到每个子 mesh 上，改结构视图过滤逻辑时别忘了组。
-- 查询参数用 `URLSearchParams` 精确匹配；`autodetail` 包含 `auto`，历史上曾误触发速览。
-- `buildGallery` 很重，别在开场/拖拽时预建；只允许在铺桥面（已加提示）或 `?built/detail` 静态路径调用。
-- `revealCat` 的缩放弹入会覆盖 `scale.z=-1` 的镜像件（屋面、北岸桥头屋）；已保存/恢复原 scale，改这里要保留。
-- **桥头屋是 4 个独立 group**：落位表在 `bridgehead.js` 的 `BridgeHead.corners`；北岸镜像挂在 group 上（不挂在 parts 上），`revealCat` 才不会破坏镜像。
-- `focusJoint` 期间跳过 `controls.update()`，用 `cameraFocus` 标志；结束/失败要恢复 `controls.enabled` 与 `minDistance`。
-- 状态推进别只挂 RAF 回调：任何「tween 完成后才走下一步」的地方都要有 `setTimeout` 兜底（参见 `placeActive`/`doLoad`），否则后台/失焦标签会卡死。
-- 抓 `build.png` 那类建造中截图：`?autodetail=1&clean=1` 轮询 `state.step===9 && state.busy`，**必须在 start() 之后把 `state.jointFocus` 置 false**（start 会重置它，且节点特写会把相机拉回 focusHome）。
-- 环境层默认机位走廊不种树（`environment.js` plant() 的禁区），挪默认机位时要同步；桥头屋四幢范围（|x| 15.5–25.5 且 |z|<9）也不种树。
-- `roofY()` 的 lift/corner 系数管全桥所有屋面（主顶 + 楼阁腰檐/上檐 + 旧 roofSurface 调用方），系数是绝对米数——楼阁屋顶短，同样系数翘得更夸张，动它先看小屋顶。
-- `interior.js` 全部按「平板位」建模（DECK_Y=6.40），靠 `bendToCamber` 跟拱背；它不知道柱网——新常量改了这里要手动跟（匾额 top 8.70 对穿枋底 deck+2.38，雀替对檐柱 ±2.45）。
-- 案例页图片是静态截图，模型改了必须重拍，不会自动更新。
-- 树/山/水都是程序化低模；没有外部 glTF/贴图，不要引外链。
-
-## 已知口径
-
-- 51.87 m 全长含两端 2.235 m 平台；20 间净长 47.40 m；84 = 21 榀 × 4 柱；11.22 m 是桥面距水，不是总高（模型里 6.32 − (−5.00) = 11.32，与名义值差 0.1，对外文案仍写 11.22）；四角四幢两层桥头屋。
-- 竖向（模型坐标）：三节苗上弦面 6.10、桥面中央 6.32、廊屋脊 11.02、楼阁脊 12.00、桥头屋脊 11.75、水面 −5.00、东台地 2.67 / 西台地 1.07。
-- 51.07 vs 51.87、20 vs 29 间、3 vs 4 中央开间、31.1 vs 29 m 在 `precision-layout.md` 里标了置信度；对外文案用 51.87/20/84/29。
-- 几何、力流、榫卯都是示意；不是测绘模型，不作为修缮依据。五节苗「骑在斜苗上、托住平苗」按刘杰一系口径 + spec 标高链取的，若日后拿到测绘点云再核。
+- **离线小工具约束**：`minitool/` 禁止 `fetch`/XHR/WASM 与内联脚本；`prototype/audio.js` 必须保持自包含，`prototype/interior.js` 匾额贴图仅在存在 `window.TexLoader` 时加载。
+- **排数与节点考据**：3 排三节苗 + 5 排五节苗与节点细节仍保留在 `PLAN.md` 的测绘/传承人复核清单中。
+- **历史未做项**：`PLAN.md` 中的「造桥记」合龙署名分享卡已按需求明确跳过，暂不排期。
