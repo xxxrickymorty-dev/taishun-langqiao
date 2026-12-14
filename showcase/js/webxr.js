@@ -2,8 +2,10 @@
  * Beijian Bridge Showcase — Zero-Coupling 1:1 WebXR Module (Meta Quest & IWE)
  * Drop-in support for:
  *   - renderer.xr.enabled = true + local-floor 1:1 metric scale (1 unit = 1 meter)
- *   - Seamless rAF -> renderer.setAnimationLoop handoff during immersive-vr sessions
+ *   - Selective rAF pause: ONLY pauses app.js's `animate` loop during XR so
+ *     Meta Immersive Web Emulator (IWE) & browser rAF loops never freeze!
  *   - Direct stereo renderer.render(scene, camera) bypassing 2D post-processing
+ *   - Parent rig hierarchy (vrRig yaw/pos -> vrPitch pitch -> camera)
  *   - Smooth left-stick / WASD locomotion following deckY(x) + 30deg snap-turn
  *   - 5 curated 1:1 viewpoints cycled via trigger (selectstart) or Spacebar
  */
@@ -14,11 +16,15 @@
   var savedDesktopTick = null;
   var vrActive = false;
 
-  // Intercept rAF so app.js desktop loop pauses cleanly during XR and resumes on exit
+  // CRITICAL FIX: Only intercept app.js's desktop loop (`function animate()`).
+  // Never block other rAF callbacks — Meta IWE polyfill relies on window.requestAnimationFrame
+  // to drive headset pose, controller gizmos, keyboard/mouse emulation, and XRSession frames!
   if (origRAF) {
     global.requestAnimationFrame = function (cb) {
-      savedDesktopTick = cb;
-      if (vrActive) return 0;
+      if (cb && cb.name === 'animate') {
+        savedDesktopTick = cb;
+        if (vrActive) return 0;
+      }
       return origRAF(cb);
     };
   }
@@ -88,8 +94,8 @@
         '<h3 id="vr-guide-title">如何零成本开启 VR 调试与头显体验</h3>' +
         '<ol class="vr-guide-steps">' +
           '<li><b>桌面模拟（免买设备）：</b>在 Chrome 安装 Meta 官方扩展 <b>Immersive Web Emulator (IWE)</b>，点击浏览器右上角插件图标激活后刷新本页，顶部「进入 VR · 1:1」按钮即会自动亮起。</li>' +
-          '<li><b>操控方式：</b>在 IWE 或 Quest 中，左摇杆（或键盘 WASD）沿 1:1 桥面漫步，右摇杆左右推 30° 分段转向防晕，扣动扳机（或按空格）在「穿廊 / 神龛 / 石阶 / 碇步 / 拱腹」5 处机位间瞬移。</li>' +
-          '<li><b>真机直连：</b>合并 PR 部署至 GitHub Pages（HTTPS）后，借来 Quest 头显打开同一网址点击「进入 VR」即可直接站在 1:1 北涧桥内。</li>' +
+          '<li><b>操控方式：</b>在 IWE 中直接按住画面拖拽转动头显视角，WASD（左摇杆）沿 1:1 桥面漫步，方向键左右（右摇杆）30° 分段转向，按 Q（扳机）或空格在 5 处机位间瞬移。</li>' +
+          '<li><b>真机直连：</b>合并 PR 部署至 GitHub Pages（HTTPS）后，用 Quest 头显打开同一网址点击「进入 VR」即可站在 1:1 北涧桥内。</li>' +
         '</ol>' +
         '<div class="vr-guide-foot">' +
           '<span class="vr-guide-status">' + (global.isSecureContext ? '当前环境：HTTPS 安全上下文 ✓' : '提示：当前非 HTTPS，真机 WebXR 需部署到 HTTPS 或 localhost') + '</span>' +
@@ -123,6 +129,9 @@
 
     var vrRig = new THREE.Group();
     vrRig.name = 'WebXRRig';
+    var vrPitch = new THREE.Group();
+    vrPitch.name = 'WebXRPitch';
+    vrRig.add(vrPitch);
     scene.add(vrRig);
 
     var VIEWPOINTS = [
@@ -143,13 +152,24 @@
       snapCooldown: 0,
       lastTime: 0,
       elapsed: 0,
-      keys: {}
+      keys: {},
+      yaw: 0,
+      pitch: 0,
+      dragging: false,
+      lastPointerX: 0,
+      lastPointerY: 0
     };
 
     var _fwd = new THREE.Vector3();
     var _right = new THREE.Vector3();
     var _xrQuat = new THREE.Quaternion();
     var _worldUp = new THREE.Vector3(0, 1, 0);
+
+    function applyRigRotation() {
+      vrRig.rotation.set(0, state.yaw, 0);
+      vrPitch.rotation.set(state.pitch, 0, 0);
+      vrRig.updateMatrixWorld(true);
+    }
 
     function getSurfaceY(x, z, fallbackY) {
       if (bridge && typeof bridge.deckY === 'function' && Math.abs(x) <= 24.4 && Math.abs(z) <= 2.2) {
@@ -172,7 +192,9 @@
       var vp = VIEWPOINTS[state.vpIndex];
       var y = vp.onBridge ? getSurfaceY(vp.x, vp.z, 10.5) : vp.y;
       vrRig.position.set(vp.x, y, vp.z);
-      vrRig.rotation.set(0, vp.yaw, 0);
+      state.yaw = vp.yaw;
+      state.pitch = 0;
+      applyRigRotation();
     }
 
     function updateButtonLabel() {
@@ -191,6 +213,30 @@
       }
     }
 
+    // Fallback mouse-drag look when not using IWE's own viewport gizmo
+    var domEl = renderer.domElement;
+    var LOOK_SENS = 0.0032;
+
+    domEl.addEventListener('pointerdown', function (e) {
+      if (!vrActive || e.target !== domEl) return;
+      state.dragging = true;
+      state.lastPointerX = e.clientX;
+      state.lastPointerY = e.clientY;
+    });
+    global.addEventListener('pointermove', function (e) {
+      if (!vrActive || !state.dragging) return;
+      var dx = e.clientX - state.lastPointerX;
+      var dy = e.clientY - state.lastPointerY;
+      state.lastPointerX = e.clientX;
+      state.lastPointerY = e.clientY;
+      if (dx === 0 && dy === 0) return;
+      state.yaw -= dx * LOOK_SENS;
+      state.pitch = clamp(state.pitch - dy * LOOK_SENS, -1.35, 1.35);
+      applyRigRotation();
+    }, { passive: true });
+    global.addEventListener('pointerup', function () { state.dragging = false; });
+    global.addEventListener('pointercancel', function () { state.dragging = false; });
+
     function xrTick(timeMs) {
       if (!vrActive) return;
       var dt = state.lastTime ? Math.min((timeMs - state.lastTime) * 0.001, 0.05) : 0.016;
@@ -198,7 +244,7 @@
       state.elapsed += dt;
       if (state.snapCooldown > 0) state.snapCooldown = Math.max(0, state.snapCooldown - dt);
 
-      // Thumbstick & keyboard locomotion
+      // Thumbstick (Quest / IWE controllers) & keyboard locomotion
       var moveX = 0, moveZ = 0, turnAxis = 0;
       var session = renderer.xr.getSession();
       if (session && session.inputSources) {
@@ -224,7 +270,8 @@
       if (state.keys.KeyD || state.keys.ArrowRight) moveX += 1;
 
       if (turnAxis !== 0 && state.snapCooldown <= 0) {
-        vrRig.rotation.y += (turnAxis > 0 ? -1 : 1) * (Math.PI / 6);
+        state.yaw += (turnAxis > 0 ? -1 : 1) * (Math.PI / 6);
+        applyRigRotation();
         state.snapCooldown = 0.28;
       }
 
@@ -234,7 +281,7 @@
         _fwd.set(0, 0, -1).applyQuaternion(_xrQuat);
         _fwd.y = 0;
         if (_fwd.lengthSq() > 1e-5) _fwd.normalize();
-        else _fwd.set(0, 0, -1);
+        else _fwd.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw)).normalize();
         _right.crossVectors(_fwd, _worldUp).normalize();
 
         var speed = 3.2 * dt;
@@ -261,6 +308,7 @@
       state.currentSession = session;
       vrActive = true;
       state.lastTime = 0;
+      state.dragging = false;
       session.addEventListener('end', onSessionEnded);
       session.addEventListener('selectstart', function () { teleportTo(state.vpIndex + 1); });
 
@@ -274,15 +322,27 @@
         controls.enabled = false;
       }
 
-      vrRig.add(camera);
+      // Ensure clean direct-render state after 2D post-processor
+      renderer.autoClear = true;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+      vrPitch.add(camera);
       camera.position.set(0, 0, 0);
       camera.quaternion.identity();
       teleportTo(0);
 
       document.body.classList.add('vr-presenting');
-      renderer.xr.setSession(session);
-      renderer.setAnimationLoop(xrTick);
       updateButtonLabel();
+
+      var setRes = renderer.xr.setSession(session);
+      if (setRes && typeof setRes.then === 'function') {
+        setRes.then(function () {
+          if (vrActive) renderer.setAnimationLoop(xrTick);
+        });
+      } else {
+        renderer.setAnimationLoop(xrTick);
+      }
     }
 
     function onSessionEnded() {
@@ -291,9 +351,12 @@
         state.currentSession = null;
       }
       vrActive = false;
+      state.dragging = false;
       renderer.setAnimationLoop(null);
 
       scene.add(camera);
+      vrPitch.rotation.set(0, 0, 0);
+      vrRig.rotation.set(0, 0, 0);
       camera.position.copy(state.savedCamPos);
       camera.quaternion.copy(state.savedCamQuat);
       if (controls) {
@@ -321,8 +384,8 @@
       if (!vrActive) return;
       state.keys[e.code] = true;
       if (e.code === 'Space') { e.preventDefault(); teleportTo(state.vpIndex + 1); }
-      else if (e.code === 'KeyQ') vrRig.rotation.y += Math.PI / 6;
-      else if (e.code === 'KeyE') vrRig.rotation.y -= Math.PI / 6;
+      else if (e.code === 'KeyQ') { state.yaw += Math.PI / 6; applyRigRotation(); }
+      else if (e.code === 'KeyE') { state.yaw -= Math.PI / 6; applyRigRotation(); }
     });
     global.addEventListener('keyup', function (e) { state.keys[e.code] = false; });
 
